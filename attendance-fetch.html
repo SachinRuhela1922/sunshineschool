@@ -125,6 +125,10 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
 .btn-save-att:disabled{opacity:.6;cursor:not-allowed;transform:none}
 .btn-cancel-att{background:#eee;color:#444}
 .btn-cancel-att:hover{background:#e0e0e0}
+.student-search-wrap{position:relative;flex:1;min-width:200px;max-width:300px}
+.student-search-wrap i{position:absolute;left:.85rem;top:50%;transform:translateY(-50%);color:#b09a7e;font-size:.82rem}
+.student-search-wrap input{width:100%;padding:.45rem .9rem .45rem 2.1rem;border:1.5px solid #e8d9c5;border-radius:60px;font-size:.82rem;font-weight:600;color:#2d1f0c;background:#fcfaf7;outline:none;transition:all .2s}
+.student-search-wrap input:focus{border-color:#f58a2e;background:#fff;box-shadow:0 0 0 3px rgba(245,138,46,.1)}
 .status-toggle-group{display:inline-flex;gap:.35rem;flex-wrap:wrap}
 .status-toggle-btn{padding:.25rem .75rem;border-radius:30px;font-size:.74rem;font-weight:700;cursor:pointer;border:1.5px solid #e0d3c1;background:#fff;color:#6d5a40;transition:all .15s}
 .status-toggle-btn.present.active{background:#2b7a3a;border-color:#2b7a3a;color:#fff}
@@ -275,7 +279,11 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
                 <h2>
                     <i class="fas fa-list" style="color:#f58a2e;"></i> Student Attendance
                 </h2>
-                <div class="edit-actions">
+                <div class="edit-actions" style="flex:1;justify-content:flex-end;">
+                    <div class="student-search-wrap" id="studentSearchWrap" style="display:none;">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="studentSearchInput" placeholder="Search student by name or roll no..." autocomplete="off">
+                    </div>
                     <button type="button" class="btn-edit-att" id="editAttendanceBtn" style="display:none;">
                         <i class="fas fa-pen"></i> Edit Attendance
                     </button>
@@ -355,6 +363,8 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
     const editAttendanceBtn = document.getElementById("editAttendanceBtn");
     const saveAttendanceBtn = document.getElementById("saveAttendanceBtn");
     const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const studentSearchWrap = document.getElementById("studentSearchWrap");
+    const studentSearchInput = document.getElementById("studentSearchInput");
 
     let currentAttendanceData = null;
     let currentParentMap = {};
@@ -557,6 +567,7 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
     }
 
     function setEditControls(mode) {
+        studentSearchWrap.style.display = mode === "none" ? "none" : "block";
         editAttendanceBtn.style.display = mode === "view" ? "inline-flex" : "none";
         saveAttendanceBtn.style.display = mode === "edit" ? "inline-flex" : "none";
         cancelEditBtn.style.display = mode === "edit" ? "inline-flex" : "none";
@@ -599,6 +610,8 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
         generatedTime.textContent = new Date().toLocaleTimeString();
 
         reportRows = [];
+        const searchQ = (studentSearchInput.value || "").trim().toLowerCase();
+        let matchedCount = 0;
 
         let tableHtml = `
             <div class="student-table-wrap">
@@ -631,6 +644,17 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
                 className: displayName
             };
 
+            if (searchQ) {
+                const hay = [
+                    student.studentName || "",
+                    student.rollNumber || "",
+                    parents.father || "",
+                    parents.mother || ""
+                ].join(" ").toLowerCase();
+                if (!hay.includes(searchQ)) return;
+            }
+            matchedCount++;
+
             const statusCell = isEditingAttendance
                 ? `<div class="status-toggle-group" data-idx="${index}">
                        <button type="button" class="status-toggle-btn present ${statusDisplay === "Present" ? "active" : ""}" data-status="Present">Present</button>
@@ -651,6 +675,16 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
             `;
         });
 
+        if (matchedCount === 0) {
+            tableHtml += `
+                <tr>
+                    <td colspan="7" style="text-align:center;padding:1.5rem;color:#7f6a4b;">
+                        <i class="fas fa-search"></i> No students match "${esc(studentSearchInput.value)}".
+                    </td>
+                </tr>
+            `;
+        }
+
         tableHtml += `
                     </tbody>
                 </table>
@@ -665,6 +699,10 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
         attendanceContainer.innerHTML = buildHolidayBanner(attendance) + tableHtml;
         updateAttendanceSummary(students, statuses, attendance);
     }
+
+    studentSearchInput.addEventListener("input", () => {
+        if (currentAttendanceData) renderAttendanceTable();
+    });
 
     editAttendanceBtn.addEventListener("click", () => {
         if (!currentAttendanceData || !currentAttendanceData.students?.length) return;

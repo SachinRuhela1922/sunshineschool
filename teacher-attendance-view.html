@@ -688,6 +688,136 @@
             cursor: not-allowed;
             transform: none;
         }
+
+        /* ===== TOOLBAR (SEARCH + EDIT) ===== */
+        .att-toolbar {
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.7rem;
+            margin-bottom: 1rem;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 220px;
+            max-width: 340px;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 0.85rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #b09a7e;
+            font-size: 0.85rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.55rem 0.9rem 0.55rem 2.2rem;
+            border: 1.5px solid #f0e2d2;
+            border-radius: 60px;
+            font-size: 0.85rem;
+            background: #fcfaf7;
+            color: #2d1f0c;
+            font-weight: 600;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: #f58a2e;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(245, 138, 46, 0.1);
+        }
+
+        .edit-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-edit-att, .btn-save-att, .btn-cancel-att {
+            padding: 0.5rem 1.2rem;
+            border: none;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .btn-edit-att {
+            background: #fcf3e8;
+            color: #b5651d;
+            border: 1.5px solid #f58a2e;
+        }
+
+        .btn-edit-att:hover {
+            background: #f58a2e;
+            color: #fff;
+        }
+
+        .btn-save-att {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+            color: #fff;
+            box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);
+        }
+
+        .btn-save-att:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-cancel-att {
+            background: #eee;
+            color: #444;
+        }
+
+        .status-toggle-group {
+            display: inline-flex;
+            gap: 0.3rem;
+            flex-wrap: wrap;
+        }
+
+        .status-toggle-btn {
+            padding: 0.25rem 0.65rem;
+            border-radius: 30px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: 1.5px solid #e0d3c1;
+            background: #fff;
+            color: #6d5a40;
+            transition: all 0.15s;
+        }
+
+        .status-toggle-btn.present.active { background: #16a34a; border-color: #16a34a; color: #fff; }
+        .status-toggle-btn.absent.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+        .status-toggle-btn.half.active { background: #d97706; border-color: #d97706; color: #fff; }
+
+        .edit-time-input {
+            padding: 0.35rem 0.5rem;
+            border: 1.5px solid #e8d9c5;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #2d1f0c;
+            background: #fff;
+        }
+
+        .edit-time-input:disabled {
+            background: #f3ede4;
+            color: #b09a7e;
+            cursor: not-allowed;
+        }
     </style>
 
     <!-- PDF libraries -->
@@ -781,6 +911,23 @@
             <!-- MAIN CONTENT -->
             <div class="card">
                 <div id="summaryWrap"></div>
+                <div class="att-toolbar" id="teacherToolbar">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="teacherSearchInput" placeholder="Search teacher by name, ID, dept..." autocomplete="off">
+                    </div>
+                    <div class="edit-actions">
+                        <button type="button" class="btn-edit-att" id="editTeacherAttBtn">
+                            <i class="fas fa-pen"></i> Edit Attendance
+                        </button>
+                        <button type="button" class="btn-save-att" id="saveTeacherAttBtn" style="display:none;">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                        <button type="button" class="btn-cancel-att" id="cancelTeacherAttBtn" style="display:none;">
+                            <i class="fas fa-times"></i> Cancel
+                        </button>
+                    </div>
+                </div>
                 <div id="tableWrap">
                     <div class="empty">
                         <i class="fas fa-hand-pointer"></i>
@@ -822,6 +969,17 @@
 
         // Teacher phone lookup: id / teacherId / employeeId / name -> phone
         let teacherPhoneMap = {};
+
+        const teacherToolbar = document.getElementById("teacherToolbar");
+        const teacherSearchInput = document.getElementById("teacherSearchInput");
+        const editTeacherAttBtn = document.getElementById("editTeacherAttBtn");
+        const saveTeacherAttBtn = document.getElementById("saveTeacherAttBtn");
+        const cancelTeacherAttBtn = document.getElementById("cancelTeacherAttBtn");
+
+        let currentTeachers = [];
+        let currentIsoDate = "";
+        let isEditingTeachers = false;
+        let editedTeacherRows = [];
 
         // ==========================================
         // HELPERS
@@ -1071,6 +1229,17 @@
             });
         }
 
+        function setTeacherEditControls(mode) {
+            if (mode === "none") {
+                teacherToolbar.style.display = "none";
+                return;
+            }
+            teacherToolbar.style.display = "flex";
+            editTeacherAttBtn.style.display = mode === "view" ? "inline-flex" : "none";
+            saveTeacherAttBtn.style.display = mode === "edit" ? "inline-flex" : "none";
+            cancelTeacherAttBtn.style.display = mode === "edit" ? "inline-flex" : "none";
+        }
+
         // ==========================================
         // Load attendance for a specific date
         // ==========================================
@@ -1082,6 +1251,10 @@
                 </div>
             `;
             summaryWrap.innerHTML = "";
+            setTeacherEditControls("none");
+            currentTeachers = [];
+            currentIsoDate = isoDate;
+            isEditingTeachers = false;
             highlightActiveDate(isoDate);
 
             try {
@@ -1110,6 +1283,10 @@
                     return;
                 }
 
+                currentTeachers = teachers;
+                editedTeacherRows = teachers.map(t => ({ ...t }));
+                teacherSearchInput.value = "";
+                setTeacherEditControls("view");
                 renderSummary(teachers);
                 renderTable(teachers, isoDate);
 
@@ -1161,9 +1338,33 @@
         }
 
         // ==========================================
-        // Render teacher table
+        // Render teacher table (with search + edit mode)
         // ==========================================
         function renderTable(teachers, isoDate) {
+            const list = isEditingTeachers ? editedTeacherRows : teachers;
+            const q = (teacherSearchInput.value || "").trim().toLowerCase();
+            const indexed = list
+                .map((t, index) => ({ t, index }))
+                .filter(({ t }) => {
+                    if (!q) return true;
+                    return (
+                        (t.name || "").toLowerCase().includes(q) ||
+                        (t.teacherId || "").toLowerCase().includes(q) ||
+                        (t.employeeId || "").toLowerCase().includes(q) ||
+                        (t.department || "").toLowerCase().includes(q)
+                    );
+                });
+
+            if (indexed.length === 0) {
+                tableWrap.innerHTML = `
+                    <div class="empty">
+                        <i class="fas fa-search"></i>
+                        No teachers match "${escapeHtml(teacherSearchInput.value)}".
+                    </div>
+                `;
+                return;
+            }
+
             let html = `
                 <div class="table-wrapper">
                     <table>
@@ -1180,10 +1381,29 @@
                         <tbody>
             `;
 
-            teachers.forEach((t, index) => {
+            indexed.forEach(({ t, index }) => {
                 const inTime12 = t.inTime ? convertTo12Hour(t.inTime) : "";
                 const outTime12 = t.outTime ? convertTo12Hour(t.outTime) : "";
                 const hasPhone = !!cleanPhoneForWhatsapp(getTeacherPhone(t));
+
+                const statusCell = isEditingTeachers
+                    ? `<div class="status-toggle-group" data-index="${index}">
+                           <button type="button" class="status-toggle-btn present ${t.status === "Present" ? "active" : ""}" data-status="Present">Present</button>
+                           <button type="button" class="status-toggle-btn absent ${t.status === "Absent" ? "active" : ""}" data-status="Absent">Absent</button>
+                           <button type="button" class="status-toggle-btn half ${t.status === "Half Day" ? "active" : ""}" data-status="Half Day">Half Day</button>
+                       </div>`
+                    : `<span class="badge ${badgeClass(t.status)}">
+                           <i class="fas ${badgeIcon(t.status)}"></i>
+                           ${escapeHtml(t.status)}
+                       </span>`;
+
+                const inCell = isEditingTeachers
+                    ? `<td><input type="time" class="edit-time-input edit-in-time" data-index="${index}" value="${escapeHtml(t.inTime || "")}" ${t.status === "Absent" ? "disabled" : ""}></td>`
+                    : `<td class="time-cell ${inTime12 ? '' : 'empty-time'}">${escapeHtml(inTime12) || "-"}</td>`;
+
+                const outCell = isEditingTeachers
+                    ? `<td><input type="time" class="edit-time-input edit-out-time" data-index="${index}" value="${escapeHtml(t.outTime || "")}" ${t.status === "Absent" ? "disabled" : ""}></td>`
+                    : `<td class="time-cell ${outTime12 ? '' : 'empty-time'}">${escapeHtml(outTime12) || "-"}</td>`;
 
                 html += `
                     <tr>
@@ -1192,14 +1412,9 @@
                             <span class="teacher-id">${escapeHtml(t.teacherId || t.employeeId || "")}</span>
                         </td>
                         <td>${escapeHtml(t.department || "-")}</td>
-                        <td>
-                            <span class="badge ${badgeClass(t.status)}">
-                                <i class="fas ${badgeIcon(t.status)}"></i>
-                                ${escapeHtml(t.status)}
-                            </span>
-                        </td>
-                        <td class="time-cell ${inTime12 ? '' : 'empty-time'}">${escapeHtml(inTime12) || "-"}</td>
-                        <td class="time-cell ${outTime12 ? '' : 'empty-time'}">${escapeHtml(outTime12) || "-"}</td>
+                        <td>${statusCell}</td>
+                        ${inCell}
+                        ${outCell}
                         <td>
                             <button
                                 type="button"
@@ -1221,14 +1436,117 @@
             `;
             tableWrap.innerHTML = html;
 
-            // Wire up WhatsApp buttons (event delegation keeps this simple)
+            // Wire up WhatsApp buttons
             tableWrap.querySelectorAll(".whatsapp-btn").forEach(btn => {
                 btn.addEventListener("click", () => {
                     const idx = Number(btn.dataset.index);
-                    sendWhatsappMessage(teachers[idx], isoDate);
+                    sendWhatsappMessage(list[idx], isoDate);
                 });
             });
         }
+
+        teacherSearchInput.addEventListener("input", () => {
+            if (currentTeachers.length) {
+                renderTable(currentTeachers, currentIsoDate);
+            }
+        });
+
+        editTeacherAttBtn.addEventListener("click", () => {
+            if (!currentTeachers.length) return;
+            isEditingTeachers = true;
+            editedTeacherRows = currentTeachers.map(t => ({ ...t }));
+            setTeacherEditControls("edit");
+            renderSummary(editedTeacherRows);
+            renderTable(currentTeachers, currentIsoDate);
+        });
+
+        cancelTeacherAttBtn.addEventListener("click", () => {
+            isEditingTeachers = false;
+            setTeacherEditControls("view");
+            renderSummary(currentTeachers);
+            renderTable(currentTeachers, currentIsoDate);
+        });
+
+        tableWrap.addEventListener("click", (e) => {
+            if (!isEditingTeachers) return;
+            const btn = e.target.closest(".status-toggle-btn");
+            if (!btn) return;
+            const group = btn.closest(".status-toggle-group");
+            const idx = Number(group.dataset.index);
+            const newStatus = btn.dataset.status;
+            editedTeacherRows[idx].status = newStatus;
+            if (newStatus === "Absent") {
+                editedTeacherRows[idx].inTime = "";
+                editedTeacherRows[idx].outTime = "";
+            }
+            group.querySelectorAll(".status-toggle-btn").forEach(b => {
+                b.classList.toggle("active", b.dataset.status === newStatus);
+            });
+            const rowEl = group.closest("tr");
+            if (rowEl) {
+                const inEl = rowEl.querySelector(".edit-in-time");
+                const outEl = rowEl.querySelector(".edit-out-time");
+                if (inEl) {
+                    inEl.disabled = newStatus === "Absent";
+                    if (newStatus === "Absent") inEl.value = "";
+                }
+                if (outEl) {
+                    outEl.disabled = newStatus === "Absent";
+                    if (newStatus === "Absent") outEl.value = "";
+                }
+            }
+            renderSummary(editedTeacherRows);
+        });
+
+        tableWrap.addEventListener("change", (e) => {
+            if (!isEditingTeachers) return;
+            if (e.target.classList.contains("edit-in-time")) {
+                editedTeacherRows[Number(e.target.dataset.index)].inTime = e.target.value;
+            } else if (e.target.classList.contains("edit-out-time")) {
+                editedTeacherRows[Number(e.target.dataset.index)].outTime = e.target.value;
+            }
+        });
+
+        saveTeacherAttBtn.addEventListener("click", async () => {
+            if (!currentIsoDate || !editedTeacherRows.length) return;
+            saveTeacherAttBtn.disabled = true;
+            saveTeacherAttBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/teacher-attendance`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        date: currentIsoDate,
+                        teachers: editedTeacherRows.map(t => ({
+                            teacher: t.teacher,
+                            teacherId: t.teacherId || "",
+                            employeeId: t.employeeId || "",
+                            name: t.name || "",
+                            department: t.department || "",
+                            status: t.status || "Present",
+                            inTime: t.status === "Absent" ? "" : (t.inTime || ""),
+                            outTime: t.status === "Absent" ? "" : (t.outTime || "")
+                        }))
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.message || "Failed to update teacher attendance.");
+                    return;
+                }
+                isEditingTeachers = false;
+                showToast("Teacher attendance updated successfully!", "success");
+                await loadAttendance(currentIsoDate);
+                loadDateList();
+            } catch (err) {
+                console.error("Update teacher attendance error:", err);
+                showToast("Unable to connect to server.");
+            } finally {
+                saveTeacherAttBtn.disabled = false;
+                saveTeacherAttBtn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+            }
+        });
 
         // ==========================================
         // MONTHLY PDF (one teacher, one page, in/out time)

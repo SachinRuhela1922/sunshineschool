@@ -890,7 +890,13 @@
             }
 
             // Build student list
-            let html = holidayPanelHtml() + `<div class="student-list">`;
+            let html = holidayPanelHtml() + `
+                <div style="margin-bottom:0.8rem;position:relative;max-width:360px;">
+                    <i class="fas fa-search" style="position:absolute;left:0.9rem;top:50%;transform:translateY(-50%);color:#b09a7e;font-size:0.85rem;"></i>
+                    <input type="text" id="markStudentSearch" placeholder="Search student by name or roll no..." autocomplete="off"
+                        style="width:100%;padding:0.55rem 1rem 0.55rem 2.3rem;border:1.5px solid #f0e2d2;border-radius:60px;font-size:0.85rem;font-weight:600;color:#2d1f0c;background:#fcfaf7;outline:none;">
+                </div>
+                <div class="student-list">`;
 
             students.forEach((student, index) => {
                 const fatherName =
@@ -943,6 +949,17 @@
 
             studentsContainer.innerHTML = html;
                 initHolidayControls();
+
+            const markSearch = document.getElementById("markStudentSearch");
+            if (markSearch) {
+                markSearch.addEventListener("input", () => {
+                    const q = markSearch.value.trim().toLowerCase();
+                    document.querySelectorAll(".student-list .student-row").forEach(row => {
+                        const text = row.textContent.toLowerCase();
+                        row.style.display = !q || text.includes(q) ? "" : "none";
+                    });
+                });
+            }
 
             // Attach save event
             document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
