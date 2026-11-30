@@ -188,8 +188,8 @@
 
         .subject-row {
             display: grid;
-            grid-template-columns: 1.3fr 1fr 110px 125px 125px 50px;
-            gap: 0.8rem;
+            grid-template-columns: 1.3fr auto 1fr 110px 120px 120px 44px;
+            gap: 0.7rem;
             margin-bottom: 0.8rem;
             align-items: center;
             background: #fcfaf7;
@@ -197,6 +197,38 @@
             border-radius: 14px;
             border: 1px solid #f0e2d2;
             transition: all 0.2s;
+        }
+
+        .holiday-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.48rem 0.75rem;
+            border-radius: 10px;
+            border: 1.5px solid #f0e2d2;
+            background: #fff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #7f6a4b;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .subject-row .holiday-toggle input[type="checkbox"] {
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            padding: 0;
+            accent-color: #f58a2e;
+            cursor: pointer;
+        }
+
+        .subject-row.is-holiday .holiday-toggle {
+            background: #f58a2e;
+            border-color: #f58a2e;
+            color: #fff;
         }
 
         .subject-row:hover {
@@ -722,21 +754,48 @@
 
     /* =========================
        HOLIDAY HELPERS
-       If the subject name contains "holiday", the row is treated as a
-       holiday: time is not needed and the admit card shows one
-       full-width "HOLIDAY" line instead of a normal subject row.
+       A row is a holiday if the Holiday checkbox is checked OR the
+       subject text contains "holiday". Users can enter any festival
+       or reason (e.g. Diwali, Holi) in the subject field.
     ========================= */
 
     function isHolidaySubject(name) {
         return /holiday/i.test(String(name || ""));
     }
 
+    function extractHolidayReason(subject) {
+        const val = String(subject || "").trim();
+        const prefixed = /^holiday\s*[-:]\s*(.+)$/i.exec(val);
+        if (prefixed) return prefixed[1].trim();
+        if (/^holiday$/i.test(val)) return "";
+        return val;
+    }
+
+    function formatHolidaySubject(raw, isHoliday) {
+        const val = String(raw || "").trim();
+        if (!isHoliday && !isHolidaySubject(val)) return val;
+        if (!val) return "Holiday";
+        if (isHolidaySubject(val)) return val;
+        return `Holiday - ${val}`;
+    }
+
+    function getHolidayLabel(raw, isHoliday) {
+        return formatHolidaySubject(raw, isHoliday).toUpperCase();
+    }
+
     function applyHolidayState(row) {
-        const holiday = isHolidaySubject(row.querySelector(".subject-input").value);
+        const subjectInput = row.querySelector(".subject-input");
+        const checkbox = row.querySelector(".holiday-checkbox");
+        const holiday = checkbox.checked || isHolidaySubject(subjectInput.value);
+        if (holiday && !checkbox.checked) checkbox.checked = true;
+
         const startInput = row.querySelector(".start-time-input");
         const endInput = row.querySelector(".end-time-input");
 
         row.classList.toggle("is-holiday", holiday);
+        subjectInput.placeholder = holiday
+            ? "Holiday reason (e.g. Diwali, Holi)"
+            : "Subject name";
         startInput.disabled = holiday;
         endInput.disabled = holiday;
 
@@ -766,6 +825,11 @@
                 placeholder="Subject name"
                 autocomplete="off"
             >
+
+            <label class="holiday-toggle" title="Mark this day as a holiday">
+                <input type="checkbox" class="holiday-checkbox">
+                <span>Holiday</span>
+            </label>
 
             <input
                 type="text"
@@ -814,9 +878,28 @@
         const dateInput = row.querySelector(".date-input");
         const dayInput = row.querySelector(".day-input");
 
+        const subjectInput = row.querySelector(".subject-input");
+        const holidayCheckbox = row.querySelector(".holiday-checkbox");
+
         // Holiday: disable/clear time fields automatically
-        row.querySelector(".subject-input").addEventListener("input", function () {
+        subjectInput.addEventListener("input", function () {
+            if (isHolidaySubject(this.value) && !holidayCheckbox.checked) {
+                holidayCheckbox.checked = true;
+            }
             applyHolidayState(row);
+        });
+
+        holidayCheckbox.addEventListener("change", function () {
+            if (this.checked && /^holiday$/i.test(subjectInput.value.trim())) {
+                subjectInput.value = "";
+            } else if (!this.checked && isHolidaySubject(subjectInput.value)) {
+                subjectInput.value = extractHolidayReason(subjectInput.value);
+            }
+            applyHolidayState(row);
+            if (this.checked) {
+                subjectInput.focus();
+            }
+            renderPreview();
         });
 
         // Auto-format while typing (adds "/" automatically)
@@ -855,7 +938,9 @@
 
         // Pre-fill saved data (edit mode)
         if (data) {
-            row.querySelector(".subject-input").value = data.subject || "";
+            const isHol = isHolidaySubject(data.subject);
+            holidayCheckbox.checked = isHol;
+            subjectInput.value = isHol ? extractHolidayReason(data.subject) : (data.subject || "");
             dateInput.value = isoToDDMMYYYY(data.date);
             dayInput.value = data.day || "";
             row.querySelector(".start-time-input").value = data.startTime || "";
@@ -863,7 +948,6 @@
             applyHolidayState(row);
         } else {
             // Auto-focus the subject input
-            const subjectInput = row.querySelector(".subject-input");
             setTimeout(() => subjectInput.focus(), 100);
         }
 
@@ -910,12 +994,13 @@
         const rows = Array.from(document.querySelectorAll(".subject-row"))
             .map(row => ({
                 subject: row.querySelector(".subject-input").value.trim(),
+                isHoliday: row.querySelector(".holiday-checkbox").checked,
                 date: row.querySelector(".date-input").value.trim(),
                 day: row.querySelector(".day-input").value,
                 start: row.querySelector(".start-time-input").value,
                 end: row.querySelector(".end-time-input").value
             }))
-            .filter(r => r.subject || r.date || r.start || r.end);
+            .filter(r => r.subject || r.isHoliday || r.date || r.start || r.end);
 
         let body = "";
 
@@ -935,13 +1020,14 @@
                     <tbody>
                         ${rows.map(r => {
                             // Holiday: one full-width themed line
-                            if (isHolidaySubject(r.subject)) {
+                            if (r.isHoliday || isHolidaySubject(r.subject)) {
                                 const dateText = [r.date, r.day ? `(${r.day})` : ""].filter(Boolean).join(" ");
+                                const holidayLabel = getHolidayLabel(r.subject, r.isHoliday);
                                 return `
                                     <tr>
                                         <td colspan="4" class="holiday-cell">
                                             ${dateText ? `<span class="holiday-date">${previewEscape(dateText)}</span><span class="holiday-sep">—</span>` : ""}
-                                            <span class="holiday-tag"><i class="fas fa-umbrella-beach"></i> ${previewEscape(r.subject.toUpperCase())}</span>
+                                            <span class="holiday-tag"><i class="fas fa-umbrella-beach"></i> ${previewEscape(holidayLabel)}</span>
                                         </td>
                                     </tr>
                                 `;
@@ -1043,7 +1129,9 @@
         let errorMessage = "";
 
         rows.forEach(row => {
-            const subject = row.querySelector(".subject-input").value.trim();
+            const rawSubject = row.querySelector(".subject-input").value.trim();
+            const isHoliday = row.querySelector(".holiday-checkbox").checked || isHolidaySubject(rawSubject);
+            const subject = formatHolidaySubject(rawSubject, isHoliday);
             const dateRaw = row.querySelector(".date-input").value.trim();
             const day = row.querySelector(".day-input").value;
             const startInput = row.querySelector(".start-time-input");
@@ -1054,7 +1142,7 @@
             startInput.classList.remove("invalid");
             endInput.classList.remove("invalid");
 
-            if (!subject && !dateRaw && !startTime && !endTime) return; // empty row, skip
+            if (!rawSubject && !isHoliday && !dateRaw && !startTime && !endTime) return; // empty row, skip
 
             const label = subject || "a subject";
             const parsed = parseDDMMYYYY(dateRaw);
@@ -1069,7 +1157,7 @@
             }
 
             // Holiday: no time needed, save with empty time
-            if (isHolidaySubject(subject)) {
+            if (isHoliday) {
                 subjects.push({
                     subject,
                     date: toLocalISODate(parsed),

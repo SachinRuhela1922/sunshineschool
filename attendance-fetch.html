@@ -113,6 +113,23 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
 .holiday-banner i{font-size:1.5rem;color:#1565c0}
 .holiday-banner small{color:#5d6f86}
 
+/* edit attendance */
+.section-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem}
+.section-header h2{font-size:1.05rem;font-weight:700;color:#2d1f0c;margin:0;display:flex;align-items:center;gap:.5rem}
+.edit-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.btn-edit-att,.btn-save-att,.btn-cancel-att{padding:.45rem 1.2rem;border:none;border-radius:60px;font-weight:700;font-size:.82rem;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.45rem}
+.btn-edit-att{background:#fcf3e8;color:#b5651d;border:1.5px solid #f58a2e}
+.btn-edit-att:hover{background:#f58a2e;color:#fff}
+.btn-save-att{background:linear-gradient(135deg,#2b7a3a,#3a9e4a);color:#fff;box-shadow:0 3px 10px rgba(43,122,58,.2)}
+.btn-save-att:hover{transform:scale(1.02)}
+.btn-save-att:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.btn-cancel-att{background:#eee;color:#444}
+.btn-cancel-att:hover{background:#e0e0e0}
+.status-toggle-group{display:inline-flex;gap:.35rem;flex-wrap:wrap}
+.status-toggle-btn{padding:.25rem .75rem;border-radius:30px;font-size:.74rem;font-weight:700;cursor:pointer;border:1.5px solid #e0d3c1;background:#fff;color:#6d5a40;transition:all .15s}
+.status-toggle-btn.present.active{background:#2b7a3a;border-color:#2b7a3a;color:#fff}
+.status-toggle-btn.absent.active{background:#b53b2e;border-color:#b53b2e;color:#fff}
+
 /* parents + monthly button */
 .student-table td.parent-cell{color:#4d3e2b;font-size:.84rem}
 .btn-month{border:1.5px solid #f9dbb8;background:#fcf3e8;color:#d97d22;border-radius:60px;padding:.25rem .85rem;font-size:.74rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap;transition:all .2s}
@@ -254,9 +271,22 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
                 <span class="meta-item"><i class="fas fa-clock"></i> Generated: <strong id="generatedTime">-</strong></span>
             </div>
 
-            <h2 style="font-size:1.05rem;font-weight:700;color:#2d1f0c;margin-bottom:0.8rem;display:flex;align-items:center;gap:0.5rem;">
-                <i class="fas fa-list" style="color:#f58a2e;"></i> Student Attendance
-            </h2>
+            <div class="section-header">
+                <h2>
+                    <i class="fas fa-list" style="color:#f58a2e;"></i> Student Attendance
+                </h2>
+                <div class="edit-actions">
+                    <button type="button" class="btn-edit-att" id="editAttendanceBtn" style="display:none;">
+                        <i class="fas fa-pen"></i> Edit Attendance
+                    </button>
+                    <button type="button" class="btn-save-att" id="saveAttendanceBtn" style="display:none;">
+                        <i class="fas fa-save"></i> Save Changes
+                    </button>
+                    <button type="button" class="btn-cancel-att" id="cancelEditBtn" style="display:none;">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </div>
 
             <div id="attendanceContainer">
                 <div class="empty-state">
@@ -322,6 +352,14 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
     const presentStudents = document.getElementById("presentStudents");
     const absentStudents = document.getElementById("absentStudents");
     const attendancePercentage = document.getElementById("attendancePercentage");
+    const editAttendanceBtn = document.getElementById("editAttendanceBtn");
+    const saveAttendanceBtn = document.getElementById("saveAttendanceBtn");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+
+    let currentAttendanceData = null;
+    let currentParentMap = {};
+    let isEditingAttendance = false;
+    let editedStatuses = [];
 
     // Set today's date
     const today = new Date().toISOString().split("T")[0];
@@ -414,6 +452,9 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
 
         fetchButton.disabled = true;
         fetchButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+        setEditControls("none");
+        currentAttendanceData = null;
+        isEditingAttendance = false;
 
         attendanceContainer.innerHTML = `
             <div class="loading-state">
@@ -470,28 +511,14 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
             const attendance = result.attendance;
             const students = attendance.students || [];
 
-            // COUNTS
-            const total = students.length;
-            const present = students.filter(s => s.status === "Present").length;
-            const absent = students.filter(s => s.status === "Absent").length;
-            const holidayCount = students.filter(s => s.status === "Holiday").length;
-            const isHolidayDay = !!attendance.isHoliday || (total > 0 && holidayCount === total);
-            const counted = present + absent;
-            const percentage = counted > 0 ? ((present / counted) * 100).toFixed(2) : 0;
-            reportRows = [];
-
-            const displayName = getClassDisplayName(className);
-
-            // SUMMARY
-            summaryClass.textContent = displayName;
-            summaryDate.textContent = date;
-            generatedTime.textContent = new Date().toLocaleTimeString();
-            totalStudents.textContent = total;
-            presentStudents.textContent = present;
-            absentStudents.textContent = absent;
-            attendancePercentage.textContent = isHolidayDay ? "Holiday" : `${percentage}%`;
-
-            if (total === 0) {
+            if (students.length === 0) {
+                summaryClass.textContent = getClassDisplayName(className);
+                summaryDate.textContent = date;
+                generatedTime.textContent = new Date().toLocaleTimeString();
+                totalStudents.textContent = "0";
+                presentStudents.textContent = "0";
+                absentStudents.textContent = "0";
+                attendancePercentage.textContent = "0%";
                 attendanceContainer.innerHTML = `
                     <div class="empty-state">
                         <i class="fas fa-user-graduate"></i>
@@ -504,63 +531,15 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
                 return;
             }
 
-            // TABLE
-            let tableHtml = `
-                <div class="student-table-wrap">
-                    <table class="student-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Student Name</th>
-                                <th>Roll No</th>
-                                <th>Father's Name</th>
-                                <th>Mother's Name</th>
-                                <th>Status</th>
-                                <th>Monthly</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-            `;
-
-            students.forEach((student, index) => {
-                const statusClass = (student.status || "Unknown").toLowerCase();
-                const statusDisplay = student.status || "Unknown";
-                const parents = parentMap[String(student.studentId)] || {};
-
-                reportRows[index] = {
-                    studentMongoId: String(student.studentId),
-                    name: student.studentName || "-",
-                    roll: student.rollNumber || "",
-                    father: parents.father || "",
-                    mother: parents.mother || "",
-                    className: displayName
-                };
-
-                tableHtml += `
-                    <tr>
-                        <td>${index + 1}</td>
-                        <td><strong>${esc(student.studentName) || "-"}</strong></td>
-                        <td>${esc(student.rollNumber) || "-"}</td>
-                        <td class="parent-cell">${esc(parents.father) || "-"}</td>
-                        <td class="parent-cell">${esc(parents.mother) || "-"}</td>
-                        <td><span class="status-badge ${statusClass}">${esc(statusDisplay)}</span></td>
-                        <td><button type="button" class="btn-month" data-idx="${index}"><i class="fas fa-calendar-alt"></i> View Month</button></td>
-                    </tr>
-                `;
-            });
-
-            tableHtml += `
-                        </tbody>
-                    </table>
-                </div>
-                <div style="margin-top:1rem;padding:0.5rem 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;font-size:0.85rem;color:#4d3e2b;border-top:1px solid #f0e2d2;">
-                    <span><i class="fas fa-check-circle" style="color:#2b7a3a;"></i> Present: <strong>${present}</strong></span>
-                    <span><i class="fas fa-times-circle" style="color:#b53b2e;"></i> Absent: <strong>${absent}</strong></span>
-                    <span><i class="fas fa-percent" style="color:#f58a2e;"></i> Percentage: <strong>${percentage}%</strong></span>
-                </div>
-            `;
-
-            attendanceContainer.innerHTML = buildHolidayBanner(attendance) + tableHtml;
+            currentAttendanceData = {
+                ...attendance,
+                dateStr: date,
+                className: className
+            };
+            currentParentMap = parentMap;
+            editedStatuses = students.map(s => s.status || "Absent");
+            setEditControls("view");
+            renderAttendanceTable();
 
         } catch (error) {
             console.error("Fetch attendance error:", error);
@@ -576,6 +555,195 @@ body{background:#f7f3ed;min-height:100vh;padding:1.5rem}
         fetchButton.disabled = false;
         fetchButton.innerHTML = '<i class="fas fa-search"></i> Fetch Report';
     }
+
+    function setEditControls(mode) {
+        editAttendanceBtn.style.display = mode === "view" ? "inline-flex" : "none";
+        saveAttendanceBtn.style.display = mode === "edit" ? "inline-flex" : "none";
+        cancelEditBtn.style.display = mode === "edit" ? "inline-flex" : "none";
+    }
+
+    function updateAttendanceSummary(students, statuses, attendance) {
+        const total = students.length;
+        const present = statuses.filter(st => st === "Present").length;
+        const absent = statuses.filter(st => st === "Absent").length;
+        const holidayCount = statuses.filter(st => st === "Holiday").length;
+        const isHolidayDay = (!!attendance.isHoliday && !isEditingAttendance) || (total > 0 && holidayCount === total);
+        const counted = present + absent;
+        const percentage = counted > 0 ? ((present / counted) * 100).toFixed(2) : 0;
+
+        totalStudents.textContent = total;
+        presentStudents.textContent = present;
+        absentStudents.textContent = absent;
+        attendancePercentage.textContent = isHolidayDay ? "Holiday" : `${percentage}%`;
+
+        const footPresent = document.getElementById("footPresent");
+        const footAbsent = document.getElementById("footAbsent");
+        const footPct = document.getElementById("footPct");
+        if (footPresent) footPresent.textContent = present;
+        if (footAbsent) footAbsent.textContent = absent;
+        if (footPct) footPct.textContent = `${percentage}%`;
+    }
+
+    function renderAttendanceTable() {
+        if (!currentAttendanceData) return;
+
+        const attendance = currentAttendanceData;
+        const students = attendance.students || [];
+        const statuses = isEditingAttendance
+            ? editedStatuses
+            : students.map(s => s.status || "Unknown");
+        const displayName = getClassDisplayName(attendance.className);
+
+        summaryClass.textContent = displayName;
+        summaryDate.textContent = attendance.dateStr;
+        generatedTime.textContent = new Date().toLocaleTimeString();
+
+        reportRows = [];
+
+        let tableHtml = `
+            <div class="student-table-wrap">
+                <table class="student-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Student Name</th>
+                            <th>Roll No</th>
+                            <th>Father's Name</th>
+                            <th>Mother's Name</th>
+                            <th>Status</th>
+                            <th>Monthly</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        students.forEach((student, index) => {
+            const statusDisplay = statuses[index] || "Unknown";
+            const statusClass = statusDisplay.toLowerCase();
+            const parents = currentParentMap[String(student.studentId)] || {};
+
+            reportRows[index] = {
+                studentMongoId: String(student.studentId),
+                name: student.studentName || "-",
+                roll: student.rollNumber || "",
+                father: parents.father || "",
+                mother: parents.mother || "",
+                className: displayName
+            };
+
+            const statusCell = isEditingAttendance
+                ? `<div class="status-toggle-group" data-idx="${index}">
+                       <button type="button" class="status-toggle-btn present ${statusDisplay === "Present" ? "active" : ""}" data-status="Present">Present</button>
+                       <button type="button" class="status-toggle-btn absent ${statusDisplay === "Absent" ? "active" : ""}" data-status="Absent">Absent</button>
+                   </div>`
+                : `<span class="status-badge ${statusClass}">${esc(statusDisplay)}</span>`;
+
+            tableHtml += `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td><strong>${esc(student.studentName) || "-"}</strong></td>
+                    <td>${esc(student.rollNumber) || "-"}</td>
+                    <td class="parent-cell">${esc(parents.father) || "-"}</td>
+                    <td class="parent-cell">${esc(parents.mother) || "-"}</td>
+                    <td>${statusCell}</td>
+                    <td><button type="button" class="btn-month" data-idx="${index}"><i class="fas fa-calendar-alt"></i> View Month</button></td>
+                </tr>
+            `;
+        });
+
+        tableHtml += `
+                    </tbody>
+                </table>
+            </div>
+            <div style="margin-top:1rem;padding:0.5rem 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;font-size:0.85rem;color:#4d3e2b;border-top:1px solid #f0e2d2;">
+                <span><i class="fas fa-check-circle" style="color:#2b7a3a;"></i> Present: <strong id="footPresent">0</strong></span>
+                <span><i class="fas fa-times-circle" style="color:#b53b2e;"></i> Absent: <strong id="footAbsent">0</strong></span>
+                <span><i class="fas fa-percent" style="color:#f58a2e;"></i> Percentage: <strong id="footPct">0%</strong></span>
+            </div>
+        `;
+
+        attendanceContainer.innerHTML = buildHolidayBanner(attendance) + tableHtml;
+        updateAttendanceSummary(students, statuses, attendance);
+    }
+
+    editAttendanceBtn.addEventListener("click", () => {
+        if (!currentAttendanceData || !currentAttendanceData.students?.length) return;
+        isEditingAttendance = true;
+        editedStatuses = currentAttendanceData.students.map(s => s.status || "Absent");
+        setEditControls("edit");
+        renderAttendanceTable();
+    });
+
+    cancelEditBtn.addEventListener("click", () => {
+        isEditingAttendance = false;
+        setEditControls("view");
+        renderAttendanceTable();
+    });
+
+    attendanceContainer.addEventListener("click", (e) => {
+        if (!isEditingAttendance) return;
+        const btn = e.target.closest(".status-toggle-btn");
+        if (!btn) return;
+        const group = btn.closest(".status-toggle-group");
+        const idx = Number(group.dataset.idx);
+        const newStatus = btn.dataset.status;
+        editedStatuses[idx] = newStatus;
+
+        group.querySelectorAll(".status-toggle-btn").forEach(b => {
+            b.classList.toggle("active", b.dataset.status === newStatus);
+        });
+        updateAttendanceSummary(currentAttendanceData.students, editedStatuses, currentAttendanceData);
+    });
+
+    saveAttendanceBtn.addEventListener("click", async () => {
+        if (!currentAttendanceData) return;
+
+        const students = currentAttendanceData.students || [];
+        const allHoliday = students.length > 0 && editedStatuses.every(st => st === "Holiday");
+        const studentsPayload = students.map((s, i) => ({
+            studentId: s.studentId,
+            studentName: s.studentName,
+            rollNumber: s.rollNumber || "",
+            status: editedStatuses[i] === "Present" || editedStatuses[i] === "Absent" || editedStatuses[i] === "Holiday"
+                ? editedStatuses[i]
+                : "Absent"
+        }));
+
+        saveAttendanceBtn.disabled = true;
+        saveAttendanceBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+        try {
+            const response = await fetch(`${API_URL}/api/attendance`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    date: currentAttendanceData.dateStr,
+                    className: currentAttendanceData.className,
+                    session: currentAttendanceData.session || "",
+                    students: studentsPayload,
+                    isHoliday: allHoliday,
+                    holidayReason: allHoliday ? (currentAttendanceData.holidayReason || "Holiday") : "",
+                    holidayName: allHoliday ? (currentAttendanceData.holidayName || "") : ""
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                alert(result.message || "Failed to update attendance.");
+                return;
+            }
+
+            isEditingAttendance = false;
+            alert("✅ Attendance updated successfully!");
+            await fetchAttendance();
+        } catch (error) {
+            console.error("Update attendance error:", error);
+            alert("❌ Server connection error. Please try again.");
+        } finally {
+            saveAttendanceBtn.disabled = false;
+            saveAttendanceBtn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
+        }
+    });
 
     // ==========================================
     // HELPERS

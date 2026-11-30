@@ -30,12 +30,13 @@
     "/api/students/login"
   ];
 
+  // Admin login hai to SIRF admin ka token jaayega. Warna usi browser me
+  // login teacher ka token admin page se chala jaata tha (-> 403 Access denied).
   function getToken() {
-    return (
-      sessionStorage.getItem("authToken") ||
-      localStorage.getItem("authToken") ||
-      ""
-    );
+    if (sessionStorage.getItem("isAdminLoggedIn") === "true") {
+      return sessionStorage.getItem("authToken") || "";
+    }
+    return localStorage.getItem("authToken") || "";
   }
 
   function isApiUrl(url) {

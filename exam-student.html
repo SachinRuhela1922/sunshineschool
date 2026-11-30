@@ -987,10 +987,38 @@ td input[readonly] {
 }
 .edit-row {
     display: grid;
-    grid-template-columns: 1.6fr 1.2fr 1fr 0.9fr 0.9fr auto;
+    grid-template-columns: 1.5fr auto 1.1fr 0.9fr 0.9fr 0.9fr auto;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
     align-items: center;
+}
+.er-holiday-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.42rem 0.6rem;
+    border: 1.5px solid #e8d9c5;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #7f6a4b;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+.edit-row .er-holiday-toggle input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    accent-color: #f58a2e;
+    cursor: pointer;
+}
+.edit-row.is-holiday .er-holiday-toggle {
+    background: #f58a2e;
+    border-color: #f58a2e;
+    color: #fff;
 }
 .edit-row.edit-head {
     font-size: 0.72rem;
@@ -1796,7 +1824,7 @@ tr.subject-group-start td { border-top: 2px solid #f0e2d2; }
         <h3><i class="fas fa-pen"></i> Edit Admit Card</h3>
         <p class="edit-sub">Changes apply to all students of this class's admit card.</p>
         <div class="edit-row edit-head">
-            <span>Subject</span><span>Date</span><span>Day</span><span>Start</span><span>End</span><span></span>
+            <span>Subject / Holiday</span><span>Holiday</span><span>Date</span><span>Day</span><span>Start</span><span>End</span><span></span>
         </div>
         <div id="editRows"></div>
         <div class="edit-modal-actions">
@@ -3106,6 +3134,22 @@ function isHolidayName(v) {
     return /holiday/i.test(String(v || ""));
 }
 
+function extractHolidayReason(subject) {
+    const val = String(subject || "").trim();
+    const prefixed = /^holiday\s*[-:]\s*(.+)$/i.exec(val);
+    if (prefixed) return prefixed[1].trim();
+    if (/^holiday$/i.test(val)) return "";
+    return val;
+}
+
+function formatHolidaySubject(raw, isHoliday) {
+    const val = String(raw || "").trim();
+    if (!isHoliday && !isHolidayName(val)) return val;
+    if (!val) return "Holiday";
+    if (isHolidayName(val)) return val;
+    return `Holiday - ${val}`;
+}
+
 // Returns { label, date, day } if this row is a holiday, else null
 function getHolidayInfo(row, keys) {
     const subKey = keys.find(k => k.toLowerCase().includes("subject"));
@@ -3321,10 +3365,16 @@ function getScheduleFromRows(rows) {
 
 function addEditRow(data) {
     const d = data || { subject: "", date: "", day: "", startTime: "", endTime: "" };
+    const initialHoliday = isHolidayName(d.subject);
+    const initialSubject = initialHoliday ? extractHolidayReason(d.subject) : d.subject;
     const row = document.createElement("div");
     row.className = "edit-row";
     row.innerHTML = `
-        <input type="text" class="er-subject" placeholder="Subject" value="${escapeHtml(d.subject)}">
+        <input type="text" class="er-subject" placeholder="Subject" value="${escapeHtml(initialSubject)}">
+        <label class="er-holiday-toggle" title="Mark this day as a holiday">
+            <input type="checkbox" class="er-holiday" ${initialHoliday ? "checked" : ""}>
+            <span>Holiday</span>
+        </label>
         <input type="date" class="er-date" value="${escapeHtml(d.date)}">
         <input type="text" class="er-day" placeholder="Day" value="${escapeHtml(d.day)}">
         <input type="time" class="er-start" value="${escapeHtml(d.startTime)}">
@@ -3337,10 +3387,14 @@ function addEditRow(data) {
     });
     row.querySelector(".row-del").addEventListener("click", () => row.remove());
 
-    // Holiday: time not needed -> disable and clear time fields
+    // Holiday: time not needed -> disable and clear time fields, allow custom festival/reason
     const subIn = row.querySelector(".er-subject");
+    const holCb = row.querySelector(".er-holiday");
     const toggleHoliday = () => {
-        const hol = isHolidayName(subIn.value);
+        const hol = holCb.checked || isHolidayName(subIn.value);
+        if (hol && !holCb.checked) holCb.checked = true;
+        row.classList.toggle("is-holiday", hol);
+        subIn.placeholder = hol ? "Holiday reason (e.g. Diwali, Holi)" : "Subject";
         ["er-start", "er-end"].forEach(c => {
             const el = row.querySelector("." + c);
             el.disabled = hol;
@@ -3348,6 +3402,15 @@ function addEditRow(data) {
         });
     };
     subIn.addEventListener("input", toggleHoliday);
+    holCb.addEventListener("change", () => {
+        if (holCb.checked && /^holiday$/i.test(subIn.value.trim())) {
+            subIn.value = "";
+        } else if (!holCb.checked && isHolidayName(subIn.value)) {
+            subIn.value = extractHolidayReason(subIn.value);
+        }
+        toggleHoliday();
+        if (holCb.checked) subIn.focus();
+    });
     toggleHoliday();
     document.getElementById("editRows").appendChild(row);
 }
@@ -3368,13 +3431,18 @@ function closeAdmitEdit() {
 
 async function saveAdmitEdit() {
     const rowEls = Array.from(document.querySelectorAll("#editRows .edit-row"));
-    const subjects = rowEls.map(r => ({
-        subject: r.querySelector(".er-subject").value.trim(),
-        date: r.querySelector(".er-date").value,
-        day: r.querySelector(".er-day").value.trim(),
-        startTime: r.querySelector(".er-start").value,
-        endTime: r.querySelector(".er-end").value
-    }));
+    const subjects = rowEls.map(r => {
+        const rawSubject = r.querySelector(".er-subject").value.trim();
+        const isHoliday = r.querySelector(".er-holiday").checked || isHolidayName(rawSubject);
+        return {
+            subject: formatHolidaySubject(rawSubject, isHoliday),
+            isHoliday,
+            date: r.querySelector(".er-date").value,
+            day: r.querySelector(".er-day").value.trim(),
+            startTime: r.querySelector(".er-start").value,
+            endTime: r.querySelector(".er-end").value
+        };
+    });
 
     if (!subjects.length) {
         alert("Add at least one subject.");
@@ -3388,7 +3456,7 @@ async function saveAdmitEdit() {
             alert(`Subject, date and day are required (${label})`);
             return;
         }
-        if (isHolidayName(s.subject)) {
+        if (s.isHoliday) {
             s.startTime = "";
             s.endTime = "";
             continue;
@@ -3403,6 +3471,8 @@ async function saveAdmitEdit() {
         }
     }
 
+    const payloadSubjects = subjects.map(({ isHoliday, ...rest }) => rest);
+
     const btn = document.getElementById("saveAdmitBtn");
     btn.disabled = true;
 
@@ -3410,7 +3480,7 @@ async function saveAdmitEdit() {
         const response = await fetch(`${API}/api/admitcard`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ exam, className, subjects })
+            body: JSON.stringify({ exam, className, subjects: payloadSubjects })
         });
         const result = await response.json().catch(() => ({}));
 
