@@ -354,7 +354,7 @@
         /* summary cards */
         .summary-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
             gap: 1rem;
         }
 
@@ -1189,7 +1189,13 @@
                         <div class="number" id="totalPayments">0</div>
                         <div class="label">Payments Made</div>
                     </div>
+                    <div class="summary-box" id="prevYearBox" style="display:none;">
+                        <div class="icon"><i class="fas fa-history" style="color:#b53b2e;"></i></div>
+                        <div class="number" id="prevYearBalance" style="color:#b53b2e;">₹0</div>
+                        <div class="label">Previous Year Balance</div>
+                    </div>
                 </div>
+                <div id="feeYearNote" style="display:none;margin-top:10px;padding:8px 12px;border-radius:12px;background:#fcf3e8;color:#7a4a12;font-size:0.8rem;font-weight:600;"></div>
             </div>
 
             <!-- PAYMENT HISTORY -->
@@ -1209,9 +1215,13 @@
                         </button>
                     </div>
                     <span class="search-count" id="searchCount"></span>
+                    <select id="feeYearSelect" title="Fee year (class)"
+                            style="padding:7px 12px;border:1.5px solid #f0e2d2;border-radius:30px;font-size:0.8rem;font-weight:600;color:#2d1f0c;background:#fcfaf7;cursor:pointer;">
+                        <option value="current">Current Year</option>
+                    </select>
                     <button type="button" class="btn-action btn-full-record" id="downloadFullRecordBtn"
                             onclick="downloadFullRecordPDF()">
-                        <i class="fas fa-file-download"></i> Download Full Fee Record
+                        <i class="fas fa-file-download"></i> Download Year PDF
                     </button>
                 </div>
 
@@ -1598,6 +1608,35 @@ const ADMIN_PHONE = "9259695556"; // 👈 YEH LINE ADD KAREIN
     // used so a row click can look up the exact payment for the invoice
     let currentPayments = [];
 
+    // Har promotion = naya fee saal. allPayments = poora ledger (due ka
+    // hisaab isi se), currentPayments = sirf chune hue saal ki payments.
+    let allPayments = [];
+    let feeYears = [];
+    let selectedFeeYear = "current";
+
+    function feeYearLabel(y) {
+        if (!y) return "";
+        const cls = y.className ? `Class ${String(y.className).replace(/^class\s*/i, "")}` : "";
+        const parts = [cls, y.session].filter(Boolean).join(" · ");
+        return y.current ? `Current Year${parts ? " (" + parts + ")" : ""}` : (parts || y.key);
+    }
+
+    function selectedFeeYearInfo() {
+        return feeYears.find(y => y.key === selectedFeeYear) || null;
+    }
+
+    function populateFeeYearSelect() {
+        const sel = document.getElementById("feeYearSelect");
+        if (!sel) return;
+        const list = feeYears.length ? [...feeYears].reverse() : [{ key: "current", current: true }];
+        if (!list.some(y => y.key === selectedFeeYear)) selectedFeeYear = "current";
+        sel.innerHTML = list.map(y =>
+            `<option value="${y.key}">${feeYearLabel(y).replace(/</g, "&lt;")}${y.count !== undefined && !y.current ? ` - ${y.count} txn` : ""}</option>`
+        ).join("");
+        sel.value = selectedFeeYear;
+        sel.style.display = list.length > 1 ? "" : "none";
+    }
+
     // ==========================================================
     // Human-friendly labels for every extra fee head. Used by the
     // table tooltip, the invoice, the PDF, AND the WhatsApp message
@@ -1858,8 +1897,8 @@ const ADMIN_PHONE = "9259695556"; // 👈 YEH LINE ADD KAREIN
             return { fee: fromProfile, source: "student profile se" };
         }
 
-        for (let i = currentPayments.length - 1; i >= 0; i--) {
-            const p = currentPayments[i];
+        for (let i = allPayments.length - 1; i >= 0; i--) {
+            const p = allPayments[i];
             if ((Number(p._calculatedMonthlyFee) || 0) > 0 && (Number(p._perMonthFee) || 0) > 0) {
                 return { fee: Number(p._perMonthFee), source: "pichhle payment se" };
             }
@@ -2037,6 +2076,9 @@ async function loadPayments() {
         }
 
         const payments = data.payments || [];
+
+        feeYears = Array.isArray(data.years) ? data.years : [];
+        populateFeeYearSelect();
 
         if (payments.length === 0) {
             renderEmptyPayments();
@@ -2341,7 +2383,21 @@ async function loadPayments() {
         // SAVE CALCULATED PAYMENTS
         // ==========================================================
 
-        currentPayments = calculatedPayments;
+        allPayments = calculatedPayments;
+
+        // sirf chune hue fee saal ki payments dikhao (purana server ho to sab)
+        currentPayments = feeYears.length
+            ? calculatedPayments.filter(p => (p.feeYear || "current") === selectedFeeYear)
+            : calculatedPayments;
+
+        const yearInfo = selectedFeeYearInfo();
+        const openingDue = currentPayments.length
+            ? (Number(currentPayments[0]._previousDue) || 0)
+            : (yearInfo ? Number(yearInfo.openingDue) || 0 : 0);
+        const yearDue = currentPayments.length
+            ? (Number(currentPayments[currentPayments.length - 1]._calculatedRunningDue) || 0)
+            : openingDue;
+        const yearPaid = currentPayments.reduce((s, p) => s + (Number(p._calculatedPaid) || 0), 0);
 
         // automatic per-month fee (profile / last payment)
         syncMonthlyFeeInput();
@@ -2356,13 +2412,15 @@ async function loadPayments() {
         // ==========================================================
 
         document.getElementById("totalPaid").innerText =
-            `₹${totalPaid}`;
+            `₹${feeYears.length ? yearPaid : totalPaid}`;
 
         document.getElementById("totalDue").innerText =
-            `₹${runningDue}`;
+            `₹${feeYears.length ? yearDue : runningDue}`;
 
         document.getElementById("totalPayments").innerText =
-            calculatedPayments.length;
+            currentPayments.length;
+
+        showPrevYearBalance(openingDue, yearInfo);
 
 
         // ==========================================================
@@ -2374,7 +2432,7 @@ async function loadPayments() {
 
 
         table.innerHTML =
-            calculatedPayments.map(
+            currentPayments.map(
                 (payment, index) => {
 
                     // NOTE: use the DISPLAY monthly fee here, so a
@@ -2628,6 +2686,14 @@ async function loadPayments() {
 
                 }
             ).join("");
+
+        if (!currentPayments.length) {
+            table.innerHTML = `
+                <tr><td colspan="10" class="no-records">
+                    <i class="fas fa-receipt"></i>
+                    No payments in this year yet.${openingDue > 0 ? ` Previous year balance: ₹${openingDue}` : ""}
+                </td></tr>`;
+        }
 
         applyPaymentFilter();
 
@@ -2953,10 +3019,32 @@ function showToast(message) {
     // EMPTY PAYMENT TABLE
     // ==========================================
 
+    function showPrevYearBalance(amount, yearInfo) {
+        const box = document.getElementById("prevYearBox");
+        const note = document.getElementById("feeYearNote");
+        const hasYears = feeYears.length > 1;
+        if (box) {
+            box.style.display = hasYears || amount > 0 ? "" : "none";
+            document.getElementById("prevYearBalance").innerText = `₹${amount || 0}`;
+        }
+        if (note) {
+            if (hasYears && yearInfo) {
+                note.style.display = "";
+                note.innerHTML = yearInfo.current
+                    ? `<i class="fas fa-info-circle"></i> Showing only this year's payments. ${amount > 0 ? `₹${amount} pending from the previous year is carried forward and included in Total Due.` : "No balance pending from the previous year."} Pick an old year above to view or download it.`
+                    : `<i class="fas fa-folder-open"></i> Viewing old year: ${feeYearLabel(yearInfo)}. New payments always go to the current year.`;
+            } else {
+                note.style.display = "none";
+            }
+        }
+    }
+
     function renderEmptyPayments() {
 
         billedMonthsAll = {};
         currentPayments = [];
+        allPayments = [];
+        showPrevYearBalance(0, null);
         syncMonthlyFeeInput();
         updateMonthUI("main");
 
@@ -3234,12 +3322,14 @@ if (!isoPaymentDate) {
 
                     const savedPayment = data.payment;
 
+                    // nayi payment hamesha current year me dikhe
+                    selectedFeeYear = "current";
                     await loadPayments();
 
                     let enrichedPayment = null;
 
                     if (savedPayment && savedPayment._id) {
-                        enrichedPayment = currentPayments.find(
+                        enrichedPayment = allPayments.find(
                             p => String(p._id) === String(savedPayment._id)
                         );
                     }
@@ -4349,7 +4439,9 @@ function sendWhatsAppFromInvoice() {
         document.getElementById("edit_forceCharge").checked = false;
 
         editBilledKeys = {};
-        currentPayments.slice(0, index).forEach(p => Object.assign(editBilledKeys, p._chargedKeys || {}));
+        const allIdx = allPayments.indexOf(payment);
+        (allIdx >= 0 ? allPayments.slice(0, allIdx) : currentPayments.slice(0, index))
+            .forEach(p => Object.assign(editBilledKeys, p._chargedKeys || {}));
 
         // draw chips first, then tick this payment's months
         renderMonthChips("edit_monthChips", () => false, () => {});
@@ -4455,9 +4547,12 @@ function sendWhatsAppFromInvoice() {
     async function downloadFullRecordPDF() {
 
         if (!studentData || !currentPayments.length) {
-            alert("Is student ka koi fee record nahi mila.");
+            alert("Is saal (selected year) me koi transaction nahi hai.");
             return;
         }
+
+        const yearInfo = selectedFeeYearInfo();
+        const yearTitle = yearInfo ? feeYearLabel(yearInfo) : "";
 
         const btn = document.getElementById("downloadFullRecordBtn");
         const originalHTML = btn.innerHTML;
@@ -4510,6 +4605,7 @@ function sendWhatsAppFromInvoice() {
             const totalCharged = infos.reduce((s, x) => s + x.info.newChargeThisSlip, 0);
             const totalPaid = infos.reduce((s, x) => s + x.info.paid, 0);
             const finalDue = infos[infos.length - 1].info.due;
+            const openingBal = Number(infos[0].info.previousDue) || 0;
 
             // ---------- HEADER ----------
             let y = 38;
@@ -4535,7 +4631,7 @@ function sendWhatsAppFromInvoice() {
             doc.setFont("helvetica", "bold");
             doc.setFontSize(13);
             doc.setTextColor(...C.dark);
-            doc.text("COMPLETE FEE RECORD", pageW / 2, y, { align: "center" });
+            doc.text(yearTitle ? `YEARLY FEE RECORD - ${yearTitle.toUpperCase()}` : "COMPLETE FEE RECORD", pageW / 2, y, { align: "center" });
 
             y += 8;
             doc.setDrawColor(...C.red);
@@ -4549,7 +4645,7 @@ function sendWhatsAppFromInvoice() {
             const details = [
                 ["Student Name", studentData.studentName || "-"],
                 ["Student ID", studentData.studentId || "-"],
-                ["Class / Section", `${last.studentClass} / ${last.studentSection}`],
+                ["Class / Section", `${yearInfo && yearInfo.className ? yearInfo.className : last.studentClass} / ${last.studentSection}`],
                 ["Roll No", last.studentRoll],
                 ["Admission No", last.studentAdmission],
                 ["Father's Name", last.studentFather],
@@ -4578,13 +4674,14 @@ function sendWhatsAppFromInvoice() {
 
             // ---------- SUMMARY BOXES ----------
             const boxes = [
+                ...(yearInfo && feeYears.length > 1 ? [["Previous Year Balance", rs(openingBal), openingBal > 0 ? C.red : C.dark]] : []),
                 ["Total Charged", rs(totalCharged), C.dark],
                 ["Total Paid", rs(totalPaid), C.green],
                 ["Balance Due", rs(finalDue), finalDue > 0 ? C.red : C.green]
             ];
 
             const boxGap = 12;
-            const boxW = (pageW - mx * 2 - boxGap * 2) / 3;
+            const boxW = (pageW - mx * 2 - boxGap * (boxes.length - 1)) / boxes.length;
 
             boxes.forEach((b, i) => {
                 const bx = mx + i * (boxW + boxGap);
@@ -4813,10 +4910,14 @@ function sendWhatsAppFromInvoice() {
                 doc.text(`Page ${i} of ${pages}`, pageW - mx, pageH - 18, { align: "right" });
             }
 
+            const yearPart = yearInfo && feeYears.length > 1
+                ? "_" + (yearInfo.current ? "Current" : (yearInfo.className || yearInfo.key) + (yearInfo.session ? "_" + yearInfo.session : ""))
+                : "";
             const fileName =
                 "Fee_Record_" +
                 (studentData.studentName || "Student").replace(/\s+/g, "_") +
-                "_" + (studentData.studentId || "") + ".pdf";
+                "_" + (studentData.studentId || "") +
+                yearPart.replace(/[^\w-]+/g, "_") + ".pdf";
 
             doc.save(fileName);
 
@@ -4828,6 +4929,13 @@ function sendWhatsAppFromInvoice() {
         btn.disabled = false;
         btn.innerHTML = originalHTML;
     }
+
+    document.getElementById("feeYearSelect").addEventListener("change", function () {
+        selectedFeeYear = this.value || "current";
+        const input = document.getElementById("paymentSearch");
+        if (input) input.value = "";
+        loadPayments();
+    });
 
     // ==========================================
     // START

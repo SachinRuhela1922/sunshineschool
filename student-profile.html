@@ -1459,14 +1459,19 @@ async function loadFeeRecord(studentId) {
             throw new Error(data.message || "Unable to load fee record.");
         }
 
-        // Server sends oldest -> newest
-        const payments = data.payments || [];
+        // Server sends oldest -> newest. Promotion ke baad sirf current
+        // class-year ki payments dikhti hain; purana bacha balance carry hota hai.
+        const years = Array.isArray(data.years) ? data.years : [];
+        const currentYear = years.find(y => y.current) || null;
+        const payments = (data.payments || []).filter(p => !currentYear || (p.feeYear || "current") === "current");
+        const prevYearBalance = currentYear ? Number(currentYear.openingDue) || 0 : 0;
 
         if (!payments.length) {
             container.innerHTML = `
                 <div class="no-results">
                     <i class="fas fa-receipt"></i>
-                    No fee payments recorded yet.
+                    No fee payments recorded yet for this year.
+                    ${prevYearBalance > 0 ? `<br><b>Previous year balance: ${formatRupees(prevYearBalance)}</b>` : ""}
                 </div>
             `;
             return;
@@ -1555,6 +1560,11 @@ async function loadFeeRecord(studentId) {
                     <span>Additional Fees Paid</span>
                     <strong>${formatRupees(extraTotal)}</strong>
                 </div>
+                ${prevYearBalance > 0 ? `
+                <div class="fee-stat due">
+                    <span>Previous Year Balance</span>
+                    <strong>${formatRupees(prevYearBalance)}</strong>
+                </div>` : ""}
             </div>
             <div class="fee-list-wrapper">${rows}</div>
         `;
