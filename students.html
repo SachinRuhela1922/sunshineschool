@@ -338,6 +338,19 @@
             background: #f58a2e;
             color: white;
         }
+        .action-cell{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+        .btn-year-report{background:#2d1f0c;color:#fff;text-decoration:none}
+        .btn-year-report:hover{background:#4d3820;color:#fff}
+        .class-filter-select{padding:0.4rem 0.7rem;border:1.5px solid #f0e2d2;border-radius:30px;font-size:0.8rem;font-weight:600;color:#2d1f0c;background:#fcfaf7;outline:none;cursor:pointer}
+        .promote-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;background:#fcf3e8;border:1.5px solid #f58a2e;border-radius:16px;padding:0.65rem 1rem;margin-bottom:1rem}
+        .promote-bar-left{font-size:0.85rem;font-weight:700;color:#2d1f0c;display:flex;align-items:center;gap:0.5rem}
+        .promote-bar-actions{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+        .btn-promote{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;border:none;padding:0.45rem 1rem;border-radius:30px;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem}
+        .btn-demote{background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;border:none;padding:0.45rem 1rem;border-radius:30px;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem}
+        .btn-clear-sel{background:#fff;color:#4d3e2b;border:1px solid #d5c5b0;padding:0.42rem 0.85rem;border-radius:30px;font-size:0.75rem;font-weight:600;cursor:pointer}
+        .row-promote-btn,.row-demote-btn{padding:0.2rem 0.5rem;border:none;border-radius:20px;font-size:0.65rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:2px}
+        .row-promote-btn{background:#e8f5e9;color:#16a34a}
+        .row-demote-btn{background:#fce4e0;color:#dc2626}
 
         /* empty state */
         .empty-state {
@@ -476,6 +489,9 @@
         <h1><i class="fas fa-users"></i> All Students</h1>
         <div class="header-info">
             <span class="badge"><i class="fas fa-school"></i> Sunshine · records</span>
+            <a href="promoted-students.html" class="btn-action btn-year-report">
+                <i class="fas fa-graduation-cap"></i> Year Records
+            </a>
             <button class="btn-action btn-success" id="exportBtn">
                 <i class="fas fa-file-pdf"></i> Export PDF
             </button>
@@ -489,8 +505,28 @@
     <div class="search-section">
         <i class="fas fa-search search-icon"></i>
         <input type="text" id="searchInput" placeholder="Search by name, father, mother, admission no, email...">
+        <select id="classFilter" class="class-filter-select">
+            <option value="">All Classes</option>
+        </select>
         <div class="search-divider"></div>
         <span class="result-count" id="resultCount">0 students</span>
+    </div>
+
+    <!-- PROMOTE / DEMOTE BAR -->
+    <div class="promote-bar" id="promoteBar">
+        <div class="promote-bar-left">
+            <i class="fas fa-arrow-up-right-dots" style="color:#f58a2e;"></i>
+            <span id="selectedCountText">0 students selected</span>
+        </div>
+        <div class="promote-bar-actions">
+            <button type="button" class="btn-promote" id="bulkPromoteBtn">
+                <i class="fas fa-arrow-up"></i> Promote Selected
+            </button>
+            <button type="button" class="btn-demote" id="bulkDemoteBtn">
+                <i class="fas fa-arrow-down"></i> Demote Selected
+            </button>
+            <button type="button" class="btn-clear-sel" id="clearSelectionBtn">Clear</button>
+        </div>
     </div>
 
     <!-- STATS BAR (FEE REMOVED) -->
@@ -535,9 +571,63 @@
     const phoneCountEl = document.getElementById("phoneCount");
     const searchInput = document.getElementById("searchInput");
     const resultCount = document.getElementById("resultCount");
+    const classFilter = document.getElementById("classFilter");
+    const selectedCountText = document.getElementById("selectedCountText");
+    const bulkPromoteBtn = document.getElementById("bulkPromoteBtn");
+    const bulkDemoteBtn = document.getElementById("bulkDemoteBtn");
+    const clearSelectionBtn = document.getElementById("clearSelectionBtn");
 
     let allStudentsData = [];
     let filteredData = [];
+    const selectedIds = new Set();
+
+    function updateSelectedUI() {
+        selectedCountText.textContent = `${selectedIds.size} student${selectedIds.size === 1 ? "" : "s"} selected`;
+        const selectAllCb = document.getElementById("selectAllStudents");
+        if (selectAllCb && filteredData.length > 0) {
+            selectAllCb.checked = filteredData.every(s => selectedIds.has(String(s._id)));
+        }
+    }
+
+    function populateClassFilter(students) {
+        const current = classFilter.value;
+        const classes = [...new Set(students.map(s => s.academic?.class).filter(Boolean))].sort();
+        classFilter.innerHTML = `<option value="">All Classes</option>` +
+            classes.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (classes.includes(current)) classFilter.value = current;
+    }
+
+    function applyFilters() {
+        const query = searchInput.value.toLowerCase().trim();
+        const cls = classFilter.value;
+
+        filteredData = allStudentsData.filter(student => {
+            if (cls && (student.academic?.class || "") !== cls) return false;
+            if (!query) return true;
+            const searchable = [
+                student.studentName,
+                student.father?.name,
+                student.fatherName,
+                student.mother?.name,
+                student.motherName,
+                student.admissionNumber,
+                student.email,
+                student.contact?.email,
+                student.studentId,
+                student.phone,
+                student.contact?.phone,
+                student.category,
+                student.father?.occupation,
+                student.academic?.class
+            ].join(' ').toLowerCase();
+            return searchable.includes(query);
+        });
+
+        renderTable(filteredData);
+        updateStats(filteredData);
+        resultCount.textContent = `${filteredData.length} students`;
+        updateSelectedUI();
+    }
 
     // ==========================================
     // FETCH STUDENTS
@@ -570,11 +660,8 @@
             }
 
             allStudentsData = result.students || [];
-            filteredData = [...allStudentsData];
-            renderTable(filteredData);
-
-            // Update stats
-            updateStats(allStudentsData);
+            populateClassFilter(allStudentsData);
+            applyFilters();
 
         } catch (error) {
             console.error(error);
@@ -595,36 +682,53 @@
     // SEARCH FUNCTIONALITY
     // ==========================================
 
-    searchInput.addEventListener('input', function() {
-        const query = this.value.toLowerCase().trim();
+    searchInput.addEventListener('input', applyFilters);
+    classFilter.addEventListener('change', applyFilters);
 
-        if (!query) {
-            filteredData = [...allStudentsData];
-        } else {
-            filteredData = allStudentsData.filter(student => {
-                const searchable = [
-                    student.studentName,
-                    student.father?.name,
-                    student.fatherName,
-                    student.mother?.name,
-                    student.motherName,
-                    student.admissionNumber,
-                    student.email,
-                    student.contact?.email,
-                    student.studentId,
-                    student.phone,
-                    student.contact?.phone,
-                    student.category,
-                    student.father?.occupation
-                ].join(' ').toLowerCase();
-                return searchable.includes(query);
-            });
-        }
-
-        renderTable(filteredData);
-        updateStats(filteredData);
-        resultCount.textContent = `${filteredData.length} students`;
+    clearSelectionBtn.addEventListener('click', () => {
+        selectedIds.clear();
+        document.querySelectorAll('.student-select-cb').forEach(cb => { cb.checked = false; });
+        updateSelectedUI();
     });
+
+    async function runPromotion(ids, direction) {
+        if (!ids || ids.length === 0) {
+            alert("Please select at least one student.");
+            return;
+        }
+        const verb = direction === "promote" ? "promote" : "demote";
+        if (!confirm(`Are you sure you want to ${verb} ${ids.length} student(s) by 1 class?`)) return;
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/students/promote`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ studentIds: ids, direction })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                alert(data.message || `Failed to ${verb} students.`);
+                return;
+            }
+            selectedIds.clear();
+            fetchButton.click();
+
+            if (direction === "promote" && data.updatedCount > 0) {
+                if (confirm(`✅ ${data.message}\n\nClick OK to view Complete Year Data of promoted students.`)) {
+                    window.location.href = "promoted-students.html?today=1";
+                }
+            } else {
+                alert(`✅ ${data.message}`);
+            }
+        } catch (err) {
+            console.error(err);
+            alert("❌ Server connection error. Please try again.");
+        }
+    }
+
+    bulkPromoteBtn.addEventListener("click", () => runPromotion(Array.from(selectedIds), "promote"));
+    bulkDemoteBtn.addEventListener("click", () => runPromotion(Array.from(selectedIds), "demote"));
+    window.promoteOne = (id, direction) => runPromotion([id], direction);
 
     // ==========================================
     // RENDER TABLE
@@ -647,8 +751,10 @@
                 <table class="students-table">
                     <thead>
                         <tr>
+                            <th><input type="checkbox" id="selectAllStudents" title="Select all"></th>
                             <th>#</th>
                             <th>Student Name</th>
+                            <th>Class</th>
                             <th>Father Name</th>
                             <th>Mother Name</th>
                             <th>DOB</th>
@@ -678,13 +784,18 @@
             const address = student.contact?.address || student.address || '-';
             const email = student.email || student.contact?.email || '-';
 
+            const sid = String(student._id);
+            const cls = student.academic?.class || '-';
+
             tableHtml += `
                 <tr>
+                    <td><input type="checkbox" class="student-select-cb" data-id="${sid}" ${selectedIds.has(sid) ? 'checked' : ''}></td>
                     <td>${index + 1}</td>
                     <td>
                         <span class="student-name">${name}</span>
                         <span class="student-id">${student.studentId || 'N/A'}</span>
                     </td>
+                    <td><strong>${cls}</strong></td>
                     <td>MR. ${fatherName}</td>
                     <td>MRs. ${motherName}</td>
                     <td>${dob}</td>
@@ -696,9 +807,17 @@
                     <td><span class="wrap-address">${address}</span></td>
                     <td><span class="wrap-text">${email}</span></td>
                     <td>
-                        <button class="view-btn" onclick="viewStudent('${student._id}')">
-                            <i class="fas fa-eye"></i> View
-                        </button>
+                        <div class="action-cell">
+                            <button class="view-btn" onclick="viewStudent('${sid}')">
+                                <i class="fas fa-eye"></i> View
+                            </button>
+                            <button class="row-promote-btn" title="Promote to next class" onclick="promoteOne('${sid}','promote')">
+                                <i class="fas fa-arrow-up"></i> Promote
+                            </button>
+                            <button class="row-demote-btn" title="Demote to previous class" onclick="promoteOne('${sid}','demote')">
+                                <i class="fas fa-arrow-down"></i> Demote
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `;
@@ -712,6 +831,26 @@
 
         studentsContainer.innerHTML = tableHtml;
         resultCount.textContent = `${students.length} students`;
+
+        document.querySelectorAll('.student-select-cb').forEach(cb => {
+            cb.addEventListener('change', () => {
+                if (cb.checked) selectedIds.add(cb.dataset.id);
+                else selectedIds.delete(cb.dataset.id);
+                updateSelectedUI();
+            });
+        });
+
+        const selectAllCb = document.getElementById('selectAllStudents');
+        if (selectAllCb) {
+            selectAllCb.addEventListener('change', () => {
+                students.forEach(s => {
+                    if (selectAllCb.checked) selectedIds.add(String(s._id));
+                    else selectedIds.delete(String(s._id));
+                });
+                document.querySelectorAll('.student-select-cb').forEach(cb => { cb.checked = selectAllCb.checked; });
+                updateSelectedUI();
+            });
+        }
     }
 
     // ==========================================
