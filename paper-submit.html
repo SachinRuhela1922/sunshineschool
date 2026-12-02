@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="config.js"></script>
+    <script src="api-auth.js"></script>
+    <script>
+        // AUTH GUARD — Admin ya Teacher login zaroori
+        if (sessionStorage.getItem("isAdminLoggedIn") !== "true" && !localStorage.getItem("loggedInTeacher")) {
+            window.location.replace("index.html");
+        }
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunshine Junior High School · Paper Submit</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+
+        body { background: #f7f3ed; min-height: 100vh; padding: 1.5rem; color: #2d1f0c; }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+
+        .page-header {
+            background: #fff; border-radius: 32px; padding: 1.2rem 2rem;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.02); border: 1px solid rgba(245,138,46,0.06);
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .page-header h1 { font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 0.6rem; }
+        .page-header h1 i { color: #f58a2e; background: #fcf3e8; padding: 0.3rem 0.6rem; border-radius: 16px; font-size: 1.2rem; }
+        .page-header p { color: #8f7a5d; font-size: 0.85rem; margin-top: 0.2rem; }
+
+        .btn {
+            padding: 0.55rem 1.2rem; border: none; border-radius: 60px; font-weight: 600; font-size: 0.86rem;
+            cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; white-space: nowrap;
+        }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-secondary { background: #f0e2d2; color: #4d3e2b; }
+        .btn-secondary:hover:not(:disabled) { background: #e6d5c0; }
+        .btn-primary { background: linear-gradient(135deg, #f58a2e, #f9b042); color: #fff; box-shadow: 0 4px 12px rgba(245,138,46,0.2); }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(245,138,46,0.3); }
+        .btn-green { background: #e6f6ec; color: #22804a; }
+        .btn-green:hover { background: #cfeedb; }
+        .btn-red { background: #fdecea; color: #b53b2e; }
+        .btn-red:hover { background: #f8d3cd; }
+
+        .box {
+            background: #fff; border-radius: 24px; padding: 1.4rem 1.6rem; margin-bottom: 1.2rem;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.02); border: 1px solid rgba(245,138,46,0.06);
+        }
+        .box-title { font-size: 0.78rem; font-weight: 700; color: #b09a7e; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 0.7rem; display: flex; align-items: center; gap: 0.5rem; }
+        .box-title i { color: #f58a2e; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .chip {
+            padding: 0.5rem 1.05rem; border-radius: 60px; border: 1.5px solid #f0e2d2; background: #fcfaf7;
+            font-weight: 600; font-size: 0.88rem; color: #4d3e2b; cursor: pointer; transition: all 0.15s;
+        }
+        .chip:hover { border-color: #f9b042; }
+        .chip.active { background: #f58a2e; border-color: #f58a2e; color: #fff; }
+        .chip.suggest { border-style: dashed; background: #fff; font-size: 0.82rem; }
+        .chip.suggest i { color: #f58a2e; margin-right: 0.3rem; }
+
+        .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .toolbar h2 { font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem; }
+        .toolbar h2 i { color: #f58a2e; }
+
+        .subject-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.9rem; }
+        .subject-card {
+            border: 1.5px solid #f0e2d2; border-radius: 18px; padding: 1rem 1.1rem; background: #fcfaf7;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .subject-card:hover { border-color: #f58a2e; background: #fff; transform: translateY(-2px); }
+        .subject-card h3 { font-size: 1.05rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+        .subject-card .date { color: #8f7a5d; font-size: 0.82rem; margin: 0.25rem 0 0.7rem; }
+        .subject-card .date i { color: #f58a2e; margin-right: 0.3rem; }
+        .stats { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .pill { font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 30px; }
+        .pill.yes { background: #e6f6ec; color: #22804a; }
+        .pill.no { background: #fdecea; color: #b53b2e; }
+        .pill.pending { background: #fff4dc; color: #a86a00; }
+        .bar { height: 6px; background: #f0e2d2; border-radius: 6px; margin-top: 0.7rem; overflow: hidden; display: flex; }
+        .bar span { display: block; height: 100%; }
+        .updated { font-size: 0.72rem; color: #b09a7e; margin-top: 0.5rem; }
+
+        .empty { text-align: center; padding: 2rem 1rem; color: #b09a7e; }
+        .empty i { font-size: 2rem; color: #f0c79a; margin-bottom: 0.6rem; display: block; }
+
+        /* Editor */
+        .form-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.9rem; margin-bottom: 1rem; }
+        .field label { display: block; font-size: 0.74rem; font-weight: 700; color: #8a7558; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 0.3rem; }
+        .field input {
+            width: 100%; padding: 0.65rem 0.9rem; border: 1.5px solid #f0e2d2; border-radius: 12px;
+            font-size: 0.95rem; font-weight: 600; color: #1f160c; outline: none; background: #fff;
+        }
+        .field input:focus { border-color: #f58a2e; box-shadow: 0 0 0 4px rgba(245,138,46,0.07); }
+
+        .summary { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.9rem; }
+        .search { flex: 1; min-width: 180px; padding: 0.55rem 0.9rem; border: 1.5px solid #f0e2d2; border-radius: 60px; outline: none; font-size: 0.88rem; }
+        .search:focus { border-color: #f58a2e; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 0.72rem; text-transform: uppercase; color: #b09a7e; letter-spacing: 0.4px; padding: 0.55rem 0.6rem; border-bottom: 1.5px solid #f0e2d2; }
+        td { padding: 0.55rem 0.6rem; border-bottom: 1px solid #f6ece0; font-size: 0.92rem; }
+        tr.row-yes td { background: #f6fcf8; }
+        tr.row-no td { background: #fef7f6; }
+        td .sub { color: #8f7a5d; font-size: 0.78rem; }
+        .yn { display: inline-flex; gap: 0.35rem; }
+        .yn button {
+            border: 1.5px solid #f0e2d2; background: #fff; color: #8f7a5d; font-weight: 700; font-size: 0.82rem;
+            padding: 0.4rem 0.95rem; border-radius: 30px; cursor: pointer; transition: all 0.12s;
+        }
+        .yn button.y.on { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
+        .yn button.n.on { background: #d9534f; border-color: #d9534f; color: #fff; }
+        .yn button:hover:not(.on) { border-color: #f9b042; }
+
+        .editor-actions { display: flex; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+
+        .hidden { display: none !important; }
+
+        /* Download modal */
+        .modal-bg { position: fixed; inset: 0; background: rgba(45,31,12,0.35); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
+        .modal { background: #fff; border-radius: 24px; padding: 1.5rem; width: 100%; max-width: 440px; }
+        .modal h3 { margin-bottom: 1rem; display: flex; gap: 0.5rem; align-items: center; }
+        .modal h3 i { color: #f58a2e; }
+        .modal .box-title { margin-top: 0.9rem; }
+
+        .toast {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2d1f0c; color: #fff;
+            padding: 0.7rem 1.3rem; border-radius: 30px; font-weight: 600; font-size: 0.9rem; z-index: 99;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+        }
+        .toast.err { background: #b53b2e; }
+
+        @media (max-width: 640px) {
+            body { padding: 0.8rem; }
+            .page-header { padding: 1rem 1.2rem; border-radius: 22px; }
+            .form-row { grid-template-columns: 1fr; }
+            .box { padding: 1.1rem; }
+            .yn button { padding: 0.4rem 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="page-header">
+        <div>
+            <h1><i class="fas fa-file-circle-check"></i> Paper Submit</h1>
+            <p>Exam copy submit hui ya nahi — class, exam aur subject wise</p>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="downloadBtn" onclick="openDownload()"><i class="fas fa-download"></i> Download</button>
+            <a class="btn btn-secondary" id="backLink" href="admin.html"><i class="fas fa-arrow-left"></i> Back</a>
+        </div>
+    </div>
+
+    <!-- Step 1: class -->
+    <div class="box">
+        <div class="box-title"><i class="fas fa-layer-group"></i> Select Class</div>
+        <div class="chips" id="classChips"><span class="sub">Loading classes...</span></div>
+    </div>
+
+    <!-- Step 2: exam -->
+    <div class="box">
+        <div class="box-title"><i class="fas fa-clipboard-list"></i> Select Exam</div>
+        <div class="chips" id="examChips"></div>
+    </div>
+
+    <!-- Step 3: subject list -->
+    <div class="box hidden" id="listBox">
+        <div class="toolbar">
+            <h2><i class="fas fa-book"></i> <span id="listTitle"></span></h2>
+            <button class="btn btn-primary" onclick="openEditor(null)"><i class="fas fa-plus"></i> Add Subject</button>
+        </div>
+        <div id="suggestWrap" class="hidden" style="margin-bottom:1rem;">
+            <div class="box-title"><i class="fas fa-wand-magic-sparkles"></i> From admit card (click to add)</div>
+            <div class="chips" id="suggestChips"></div>
+        </div>
+        <div id="subjectList"></div>
+    </div>
+
+    <!-- Step 4: editor -->
+    <div class="box hidden" id="editorBox">
+        <div class="toolbar">
+            <h2><i class="fas fa-pen-to-square"></i> <span id="editorTitle">Add Subject</span></h2>
+            <button class="btn btn-secondary" onclick="closeEditor()"><i class="fas fa-xmark"></i> Close</button>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label>Subject</label>
+                <input type="text" id="subjectInput" maxlength="60" placeholder="e.g. Hindi, Maths, English (W)">
+            </div>
+            <div class="field">
+                <label>Exam Date</label>
+                <input type="date" id="dateInput">
+            </div>
+        </div>
+
+        <div class="summary">
+            <span class="pill yes" id="cntYes">Yes 0</span>
+            <span class="pill no" id="cntNo">No 0</span>
+            <span class="pill pending" id="cntPending">Pending 0</span>
+            <input class="search" id="searchInput" placeholder="Search student / roll no..." oninput="renderStudents()">
+            <button class="btn btn-green" onclick="markAll('YES')"><i class="fas fa-check-double"></i> All Yes</button>
+            <button class="btn btn-red" onclick="markAll('NO')"><i class="fas fa-xmark"></i> All No</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table>
+                <thead><tr><th style="width:60px;">Roll</th><th>Student</th><th style="width:170px;">Copy Submitted?</th></tr></thead>
+                <tbody id="studentRows"></tbody>
+            </table>
+        </div>
+
+        <div class="editor-actions">
+            <button class="btn btn-red hidden" id="deleteBtn" onclick="deleteSubject()"><i class="fas fa-trash"></i> Delete Subject</button>
+            <span></span>
+            <button class="btn btn-primary" id="saveBtn" onclick="saveSubject()"><i class="fas fa-floppy-disk"></i> Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Download modal -->
+<div class="modal-bg hidden" id="downloadModal" onclick="if(event.target===this) closeDownload()">
+    <div class="modal">
+        <h3><i class="fas fa-download"></i> Download Paper Submit</h3>
+        <div class="box-title"><i class="fas fa-layer-group"></i> Class</div>
+        <div class="chips" id="dlClassChips"></div>
+        <div class="box-title"><i class="fas fa-clipboard-list"></i> Exam</div>
+        <div class="chips" id="dlExamChips"></div>
+        <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:1.4rem;">
+            <button class="btn btn-secondary" onclick="closeDownload()">Cancel</button>
+            <button class="btn btn-primary" id="dlGo" onclick="doDownload()"><i class="fas fa-file-csv"></i> Download CSV</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API = API_BASE_URL;
+    const EXAMS = ["Unit 1", "Unit 2", "Half Yearly", "Unit 3", "Unit 4", "Annual"];
+
+    const isAdmin = sessionStorage.getItem("isAdminLoggedIn") === "true";
+    const teacher = isAdmin ? null : JSON.parse(localStorage.getItem("loggedInTeacher") || "null");
+
+    document.getElementById("backLink").href = isAdmin ? "admin.html" : "teacher.html";
+
+    const state = {
+        classes: [],
+        cls: null,
+        exam: null,
+        submissions: [],
+        schedule: [],
+        students: [],
+        studentsFor: null,
+        editing: null,        // submission being edited (null = new)
+        marks: {},            // studentId -> "YES" | "NO"
+        dlClass: null,
+        dlExam: "All"
+    };
+
+    function esc(v) {
+        return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function isoToDMY(iso) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return iso || "";
+        const [y, m, d] = iso.split("-");
+        return `${d}/${m}/${y}`;
+    }
+
+    function toast(msg, isErr) {
+        const t = document.createElement("div");
+        t.className = "toast" + (isErr ? " err" : "");
+        t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 2600);
+    }
+
+    function sortClasses(list) {
+        return [...new Set(list)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }
+
+    async function getJson(url, opts) {
+        const res = await fetch(url, opts);
+        let data = {};
+        try { data = await res.json(); } catch { }
+        if (!res.ok || data.success === false) throw new Error(data.message || `Request failed (${res.status})`);
+        return data;
+    }
+
+    // ---------- Classes ----------
+    async function loadClasses() {
+        const box = document.getElementById("classChips");
+        try {
+            let list = [];
+            if (teacher && Array.isArray(teacher.assignedClasses) && teacher.assignedClasses.length) {
+                list = teacher.assignedClasses.map(c => typeof c === "string" ? c : c && c.class).filter(Boolean).map(c => String(c).trim());
+            } else {
+                const data = await getJson(`${API}/api/classes`);
+                list = (data.classes || []).map(c => c.name).filter(Boolean);
+            }
+            state.classes = sortClasses(list);
+            if (!state.classes.length) {
+                box.innerHTML = `<span class="sub">No classes found.</span>`;
+                return;
+            }
+            renderChips("classChips", state.classes, state.cls, selectClass);
+
+            const params = new URLSearchParams(location.search);
+            const pre = params.get("class");
+            if (pre && state.classes.includes(pre)) selectClass(pre);
+        } catch (e) {
+            box.innerHTML = `<span class="sub" style="color:#b53b2e;">${esc(e.message)}</span>`;
+        }
+    }
+
+    function renderChips(id, items, active, onPick) {
+        const el = document.getElementById(id);
+        el.innerHTML = "";
+        items.forEach(item => {
+            const b = document.createElement("button");
+            b.className = "chip" + (item === active ? " active" : "");
+            b.textContent = item;
+            b.onclick = () => onPick(item);
+            el.appendChild(b);
+        });
+    }
+
+    function selectClass(c) {
+        state.cls = c;
+        renderChips("classChips", state.classes, c, selectClass);
+        closeEditor();
+        loadSubjects();
+    }
+
+    function selectExam(x) {
+        state.exam = x;
+        renderChips("examChips", EXAMS, x, selectExam);
+        closeEditor();
+        loadSubjects();
+    }
+
+    // ---------- Subject list ----------
+    async function loadSubjects() {
+        const box = document.getElementById("listBox");
+        if (!state.cls || !state.exam) { box.classList.add("hidden"); return; }
+        box.classList.remove("hidden");
+        document.getElementById("listTitle").textContent = `${state.cls} · ${state.exam}`;
+        const list = document.getElementById("subjectList");
+        list.innerHTML = `<div class="empty"><i class="fas fa-spinner fa-spin"></i>Loading...</div>`;
+
+        try {
+            const [data] = await Promise.all([
+                getJson(`${API}/api/paper-submit?exam=${encodeURIComponent(state.exam)}&className=${encodeURIComponent(state.cls)}`),
+                loadStudents()
+            ]);
+            state.submissions = data.submissions || [];
+            state.schedule = data.schedule || [];
+            renderSubjects();
+        } catch (e) {
+            list.innerHTML = `<div class="empty"><i class="fas fa-triangle-exclamation"></i>${esc(e.message)}</div>`;
+        }
+    }
+
+    async function loadStudents() {
+        if (state.studentsFor === state.cls) return;
+        const cls = state.cls;
+        const data = await getJson(`${API}/api/students/class/${encodeURIComponent(cls)}`);
+        state.students = (data.students || []).sort((a, b) =>
+            (Number(a.rollNumber) || 9999) - (Number(b.rollNumber) || 9999) ||
+            String(a.studentName || "").localeCompare(String(b.studentName || ""))
+        );
+        state.studentsFor = cls;
+    }
+
+    function countsFor(sub) {
+        const ids = new Set(state.students.map(s => s._id));
+        let yes = 0, no = 0;
+        (sub.records || []).forEach(r => {
+            if (!ids.has(String(r.studentMongoId))) return;
+            if (r.status === "YES") yes++; else if (r.status === "NO") no++;
+        });
+        return { yes, no, pending: Math.max(0, state.students.length - yes - no) };
+    }
+
+    function renderSubjects() {
+        const list = document.getElementById("subjectList");
+        const done = new Set(state.submissions.map(s => s.subject.toLowerCase()));
+        const suggestions = state.schedule.filter(s => !done.has(String(s.subject).toLowerCase()));
+
+        const sw = document.getElementById("suggestWrap");
+        const sc = document.getElementById("suggestChips");
+        sc.innerHTML = "";
+        sw.classList.toggle("hidden", !suggestions.length);
+        suggestions.forEach(s => {
+            const b = document.createElement("button");
+            b.className = "chip suggest";
+            b.innerHTML = `<i class="fas fa-plus"></i>${esc(s.subject)}${s.date ? ` · ${esc(isoToDMY(s.date))}` : ""}`;
+            b.onclick = () => openEditor(null, s);
+            sc.appendChild(b);
+        });
+
+        if (!state.submissions.length) {
+            list.innerHTML = `<div class="empty"><i class="fas fa-folder-open"></i>No subject added yet for ${esc(state.exam)}.<br>Click <b>Add Subject</b> to start.</div>`;
+            return;
+        }
+
+        list.innerHTML = `<div class="subject-grid">${state.submissions.map((s, i) => {
+            const c = countsFor(s);
+            const total = state.students.length || 1;
+            return `
+            <div class="subject-card" onclick="openEditor(${i})">
+                <h3><span>${esc(s.subject)}</span><i class="fas fa-chevron-right" style="color:#d9c3a6;font-size:0.85rem;"></i></h3>
+                <div class="date"><i class="fas fa-calendar-day"></i>${s.date ? esc(isoToDMY(s.date)) : "No date"}</div>
+                <div class="stats">
+                    <span class="pill yes">Yes ${c.yes}</span>
+                    <span class="pill no">No ${c.no}</span>
+                    ${c.pending ? `<span class="pill pending">Pending ${c.pending}</span>` : ""}
+                </div>
+                <div class="bar">
+                    <span style="width:${c.yes / total * 100}%;background:#2e9e5b;"></span>
+                    <span style="width:${c.no / total * 100}%;background:#d9534f;"></span>
+                </div>
+                ${s.updatedBy ? `<div class="updated">Updated by ${esc(s.updatedBy)}</div>` : ""}
+            </div>`;
+        }).join("")}</div>`;
+    }
+
+    // ---------- Editor ----------
+    function openEditor(index, preset) {
+        const sub = index === null || index === undefined ? null : state.submissions[index];
+        state.editing = sub;
+        state.marks = {};
+        if (sub) (sub.records || []).forEach(r => { state.marks[String(r.studentMongoId)] = r.status; });
+
+        document.getElementById("editorTitle").textContent = sub ? `${sub.subject} · ${state.exam}` : `New Subject · ${state.exam}`;
+        document.getElementById("subjectInput").value = sub ? sub.subject : (preset?.subject || "");
+        document.getElementById("dateInput").value = sub ? (sub.date || "") : (preset?.date || "");
+        document.getElementById("searchInput").value = "";
+        document.getElementById("deleteBtn").classList.toggle("hidden", !(sub && isAdmin));
+
+        document.getElementById("editorBox").classList.remove("hidden");
+        renderStudents();
+        document.getElementById("editorBox").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!sub && !preset) document.getElementById("subjectInput").focus();
+    }
+
+    function closeEditor() {
+        document.getElementById("editorBox").classList.add("hidden");
+        state.editing = null;
+    }
+
+    function setMark(id, status) {
+        state.marks[id] = state.marks[id] === status ? undefined : status;
+        if (!state.marks[id]) delete state.marks[id];
+        renderStudents();
+    }
+
+    function markAll(status) {
+        const q = document.getElementById("searchInput").value.trim().toLowerCase();
+        visibleStudents(q).forEach(s => { state.marks[s._id] = status; });
+        renderStudents();
+    }
+
+    function visibleStudents(q) {
+        if (!q) return state.students;
+        return state.students.filter(s =>
+            String(s.studentName || "").toLowerCase().includes(q) ||
+            String(s.rollNumber || "").toLowerCase() === q ||
+            String(s.studentId || "").toLowerCase().includes(q)
+        );
+    }
+
+    function renderStudents() {
+        const q = document.getElementById("searchInput").value.trim().toLowerCase();
+        const rows = document.getElementById("studentRows");
+        const list = visibleStudents(q);
+
+        let yes = 0, no = 0;
+        state.students.forEach(s => {
+            if (state.marks[s._id] === "YES") yes++;
+            else if (state.marks[s._id] === "NO") no++;
+        });
+        document.getElementById("cntYes").textContent = `Yes ${yes}`;
+        document.getElementById("cntNo").textContent = `No ${no}`;
+        document.getElementById("cntPending").textContent = `Pending ${state.students.length - yes - no}`;
+
+        if (!state.students.length) {
+            rows.innerHTML = `<tr><td colspan="3"><div class="empty">No students in ${esc(state.cls)}</div></td></tr>`;
+            return;
+        }
+        if (!list.length) {
+            rows.innerHTML = `<tr><td colspan="3"><div class="empty">No student matches</div></td></tr>`;
+            return;
+        }
+
+        rows.innerHTML = list.map(s => {
+            const m = state.marks[s._id];
+            return `
+            <tr class="${m === "YES" ? "row-yes" : m === "NO" ? "row-no" : ""}">
+                <td>${esc(s.rollNumber || "-")}</td>
+                <td><b>${esc(s.studentName)}</b><div class="sub">${esc(s.studentId || "")}${s.father?.name ? " · " + esc(s.father.name) : ""}</div></td>
+                <td>
+                    <div class="yn">
+                        <button class="y ${m === "YES" ? "on" : ""}" onclick="setMark('${s._id}','YES')"><i class="fas fa-check"></i> Yes</button>
+                        <button class="n ${m === "NO" ? "on" : ""}" onclick="setMark('${s._id}','NO')"><i class="fas fa-xmark"></i> No</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join("");
+    }
+
+    async function saveSubject() {
+        const subject = document.getElementById("subjectInput").value.trim();
+        const date = document.getElementById("dateInput").value;
+        if (!subject) { toast("Please enter subject name", true); return; }
+
+        const btn = document.getElementById("saveBtn");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
+
+        try {
+            const ids = new Set(state.students.map(s => s._id));
+            // purane students (class change) ka data bhi rakho
+            const keep = (state.editing?.records || []).filter(r => !ids.has(String(r.studentMongoId)));
+            const records = [
+                ...keep,
+                ...Object.entries(state.marks).filter(([id]) => ids.has(id)).map(([studentMongoId, status]) => ({ studentMongoId, status }))
+            ];
+
+            await getJson(`${API}/api/paper-submit`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    exam: state.exam,
+                    className: state.cls,
+                    subject,
+                    date,
+                    originalSubject: state.editing ? state.editing.subject : "",
+                    records
+                })
+            });
+            toast("Saved ✓");
+            closeEditor();
+            await loadSubjects();
+        } catch (e) {
+            toast(e.message, true);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-floppy-disk"></i> Save`;
+        }
+    }
+
+    async function deleteSubject() {
+        const sub = state.editing;
+        if (!sub || !confirm(`Delete "${sub.subject}" (${state.exam}) paper submit record?`)) return;
+        try {
+            await getJson(`${API}/api/paper-submit/${sub._id}`, { method: "DELETE" });
+            toast("Deleted");
+            closeEditor();
+            await loadSubjects();
+        } catch (e) {
+            toast(e.message, true);
+        }
+    }
+
+    // ---------- Download ----------
+    function openDownload() {
+        if (!state.classes.length) { toast("Classes not loaded yet", true); return; }
+        state.dlClass = state.cls || state.classes[0];
+        state.dlExam = state.exam || "All";
+        renderDl();
+        document.getElementById("downloadModal").classList.remove("hidden");
+    }
+
+    function renderDl() {
+        renderChips("dlClassChips", state.classes, state.dlClass, c => { state.dlClass = c; renderDl(); });
+        renderChips("dlExamChips", ["All", ...EXAMS], state.dlExam, x => { state.dlExam = x; renderDl(); });
+        const first = document.querySelector("#dlExamChips .chip");
+        if (first) first.textContent = "All Exams";
+    }
+
+    function closeDownload() {
+        document.getElementById("downloadModal").classList.add("hidden");
+    }
+
+    async function doDownload() {
+        const btn = document.getElementById("dlGo");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Preparing...`;
+        try {
+            const res = await fetch(`${API}/api/paper-submit/download?className=${encodeURIComponent(state.dlClass)}&exam=${encodeURIComponent(state.dlExam)}`);
+            if (!res.ok) {
+                let msg = "Download failed";
+                try { msg = (await res.json()).message || msg; } catch { }
+                throw new Error(msg);
+            }
+            const blob = await res.blob();
+            const cd = res.headers.get("Content-Disposition") || "";
+            const name = (cd.match(/filename="([^"]+)"/) || [])[1] || `Paper_Submit_${state.dlClass}_${state.dlExam === "All" ? "All_Exams" : state.dlExam}.csv`;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            closeDownload();
+            toast("Downloaded ✓");
+        } catch (e) {
+            toast(e.message, true);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-file-csv"></i> Download CSV`;
+        }
+    }
+
+    renderChips("examChips", EXAMS, null, selectExam);
+    loadClasses();
+</script>
+</body>
+</html>
