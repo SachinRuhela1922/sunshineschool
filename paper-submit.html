@@ -234,7 +234,7 @@
         <div class="chips" id="dlExamChips"></div>
         <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:1.4rem;">
             <button class="btn btn-secondary" onclick="closeDownload()">Cancel</button>
-            <button class="btn btn-primary" id="dlGo" onclick="doDownload()"><i class="fas fa-file-csv"></i> Download CSV</button>
+            <button class="btn btn-primary" id="dlGo" onclick="doDownload()"><i class="fas fa-file-pdf"></i> Download PDF</button>
         </div>
     </div>
 </div>
@@ -578,8 +578,10 @@
     }
 
     function renderDl() {
-        renderChips("dlClassChips", state.classes, state.dlClass, c => { state.dlClass = c; renderDl(); });
+        renderChips("dlClassChips", ["All", ...state.classes], state.dlClass, c => { state.dlClass = c; renderDl(); });
         renderChips("dlExamChips", ["All", ...EXAMS], state.dlExam, x => { state.dlExam = x; renderDl(); });
+        const firstCls = document.querySelector("#dlClassChips .chip");
+        if (firstCls) firstCls.textContent = "All Classes";
         const first = document.querySelector("#dlExamChips .chip");
         if (first) first.textContent = "All Exams";
     }
@@ -593,7 +595,9 @@
         btn.disabled = true;
         btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Preparing...`;
         try {
-            const res = await fetch(`${API}/api/paper-submit/download?className=${encodeURIComponent(state.dlClass)}&exam=${encodeURIComponent(state.dlExam)}`);
+            // All Classes: sirf wahi classes jo is user ko dikh rahi hain (teacher = assigned)
+            const allQs = state.dlClass === "All" ? `&classes=${encodeURIComponent(state.classes.join(","))}` : "";
+            const res = await fetch(`${API}/api/paper-submit/download?className=${encodeURIComponent(state.dlClass)}&exam=${encodeURIComponent(state.dlExam)}${allQs}`);
             if (!res.ok) {
                 let msg = "Download failed";
                 try { msg = (await res.json()).message || msg; } catch { }
@@ -601,7 +605,7 @@
             }
             const blob = await res.blob();
             const cd = res.headers.get("Content-Disposition") || "";
-            const name = (cd.match(/filename="([^"]+)"/) || [])[1] || `Paper_Submit_${state.dlClass}_${state.dlExam === "All" ? "All_Exams" : state.dlExam}.csv`;
+            const name = (cd.match(/filename="([^"]+)"/) || [])[1] || `Paper_Submit_${state.dlClass === "All" ? "All_Classes" : state.dlClass}_${state.dlExam === "All" ? "All_Exams" : state.dlExam}.pdf`;
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
@@ -616,7 +620,7 @@
             toast(e.message, true);
         } finally {
             btn.disabled = false;
-            btn.innerHTML = `<i class="fas fa-file-csv"></i> Download CSV`;
+            btn.innerHTML = `<i class="fas fa-file-pdf"></i> Download PDF`;
         }
     }
 

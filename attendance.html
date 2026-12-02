@@ -4,6 +4,7 @@
 <head>
     <script src="config.js"></script>
     <script src="api-auth.js"></script>
+    <script src="attendance-whatsapp.js"></script>
 <script>
     // AUTH GUARD — Admin login required
     if (sessionStorage.getItem("isAdminLoggedIn") !== "true") {
@@ -949,6 +950,7 @@
 
             studentsContainer.innerHTML = html;
                 initHolidayControls();
+            AttendanceWA.init(students, className, () => attendanceDate.value);
 
             const markSearch = document.getElementById("markStudentSearch");
             if (markSearch) {

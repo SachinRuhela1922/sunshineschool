@@ -4,6 +4,7 @@
 <head>
     <script src="config.js"></script>
     <script src="api-auth.js"></script>
+    <script src="attendance-whatsapp.js"></script>
 <script>
     // AUTH GUARD — Teacher login required
     if (!localStorage.getItem("loggedInTeacher")) {
@@ -921,6 +922,7 @@
 
                 studentsContainer.innerHTML = html;
                 initHolidayControls();
+                AttendanceWA.init(students, className, () => attendanceDate.value);
 
                 // Attach save event
                 document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
