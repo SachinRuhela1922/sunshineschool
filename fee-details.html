@@ -1394,6 +1394,18 @@
 
 <div class="form-group">
     <label>
+        <i class="fas fa-history"></i> One Year Old Balance
+    </label>
+    <input
+        type="number"
+        id="oneYearOldBalance"
+        min="0"
+        value="0"
+        placeholder="One Year Old Balance">
+</div>
+
+<div class="form-group">
+    <label>
         <i class="fas fa-user-tie"></i> Tie &amp; Belt Balance
     </label>
     <input
@@ -1568,6 +1580,10 @@
                         <input type="number" id="edit_scoutFee" min="0" value="0">
                     </div>
                     <div class="form-group">
+                        <label><i class="fas fa-history"></i> One Year Old Balance</label>
+                        <input type="number" id="edit_oneYearOldBalance" min="0" value="0">
+                    </div>
+                    <div class="form-group">
                         <label><i class="fas fa-user-tie"></i> Tie &amp; Belt Balance</label>
                         <input type="number" id="edit_tieBeltBalance" min="0" value="0">
                     </div>
@@ -1654,6 +1670,7 @@ const ADMIN_PHONE = "9259695556"; // 👈 YEH LINE ADD KAREIN
         oneYearExamFee: "One Year Exam Fee",
         redCrossFee: "Diary Fee",
         scoutFee: "Old Balance",
+        oneYearOldBalance: "One Year Old Balance",
         tieBeltBalance: "Tie & Belt Balance",
         idCardFee: "I-Card Fee",
         shirtPantBalance: "Shirt/Pant Balance",
@@ -1672,6 +1689,7 @@ const ADMIN_PHONE = "9259695556"; // 👈 YEH LINE ADD KAREIN
         oneYearExamFee: "🗓️ One Year Exam",
         redCrossFee: "❤️ Diary",
         scoutFee: "🏦 Old Balance",
+        oneYearOldBalance: "📅 One Year Old Balance",
         tieBeltBalance: "👔 Tie & Belt",
         idCardFee: "🪪 I-Card",
         shirtPantBalance: "👕 Shirt/Pant",
@@ -1696,6 +1714,7 @@ const ADMIN_PHONE = "9259695556"; // 👈 YEH LINE ADD KAREIN
         "oneYearExamFee",
         "redCrossFee",
         "scoutFee",
+        "oneYearOldBalance",
         "tieBeltBalance",
         "idCardFee",
         "shirtPantBalance"
