@@ -790,6 +790,14 @@ td input[readonly] {
     justify-content: flex-end;
 }
 
+.overlay-actions.overlay-actions-top {
+    margin-top: 0;
+    margin-bottom: 1rem;
+    padding-top: 0;
+    border-top: none;
+    flex-wrap: wrap;
+}
+
 .download-pdf-btn {
     background: linear-gradient(135deg, #2b7a3a, #3a9e4a);
     color: white;
@@ -1783,6 +1791,15 @@ tr.subject-group-start td { border-top: 2px solid #f0e2d2; }
             </button>
         </div>
 
+        <div class="overlay-actions overlay-actions-top">
+            <button class="edit-admit-btn" onclick="openAdmitEdit()">
+                <i class="fas fa-pen"></i> Edit Admit Card
+            </button>
+            <button class="download-pdf-btn" id="downloadOverlayBtn" onclick="downloadFromOverlay()">
+                <i class="fas fa-file-pdf"></i> <span id="downloadOverlayLabel">Download All as PDF</span>
+            </button>
+        </div>
+
         <!-- SEARCH -->
         <div class="admit-search-bar">
             <div class="admit-search-box">
@@ -1807,14 +1824,6 @@ tr.subject-group-start td { border-top: 2px solid #f0e2d2; }
             <i class="fas fa-user-slash"></i> No student found for this search.
         </div>
 
-        <div class="overlay-actions">
-            <button class="edit-admit-btn" onclick="openAdmitEdit()">
-                <i class="fas fa-pen"></i> Edit Admit Card
-            </button>
-            <button class="download-pdf-btn" id="downloadOverlayBtn" onclick="downloadFromOverlay()">
-                <i class="fas fa-file-pdf"></i> <span id="downloadOverlayLabel">Download All as PDF</span>
-            </button>
-        </div>
     </div>
 </div>
 
