@@ -644,6 +644,13 @@
             </div>
         </div>
 
+        <!-- Room No -->
+        <div class="section-title">
+            <i class="fas fa-door-open"></i> Room No
+        </div>
+        <input type="text" id="roomNoInput" maxlength="20" placeholder="Room No (e.g. 12) - optional"
+               style="width:100%;padding:0.7rem 0.9rem;margin-bottom:1.2rem;border:1.5px solid #e8d9c5;border-radius:10px;font-size:0.95rem;font-weight:600;box-sizing:border-box;">
+
         <!-- Subjects -->
         <div class="section-title">
             <i class="fas fa-book"></i> Subjects
@@ -987,6 +994,11 @@
         return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
     }
 
+    function roomNoValue() {
+        const el = document.getElementById("roomNoInput");
+        return el ? el.value.trim() : "";
+    }
+
     function renderPreview() {
         const target = document.getElementById("admitPreview");
         if (!target) return;
@@ -1056,7 +1068,7 @@
                 <span class="edit-hint"><i class="fas fa-pen"></i> Click to edit</span>
                 <div class="header-band">
                     <h3>ADMIT CARD</h3>
-                    <p>${previewEscape(exam)} | Class: ${previewEscape(className)}</p>
+                    <p>${previewEscape(exam)} | Class: ${previewEscape(className)}${roomNoValue() ? ` | Room No: ${previewEscape(roomNoValue())}` : ""}</p>
                 </div>
                 <div class="student-note">
                     <strong>Student details</strong> (name, roll number, parents, etc.) are filled in automatically for every student.
@@ -1078,6 +1090,7 @@
     // Keep preview in sync with every keystroke / time change
     document.getElementById("subjectsContainer").addEventListener("input", renderPreview);
     document.getElementById("subjectsContainer").addEventListener("change", renderPreview);
+    document.getElementById("roomNoInput").addEventListener("input", renderPreview);
 
     /* =========================
        FIRST SUBJECT
@@ -1103,6 +1116,7 @@
 
             const result = await response.json();
             const saved = result && result.data && result.data.subjects;
+            document.getElementById("roomNoInput").value = (result && result.data && result.data.roomNo) || "";
 
             if (!saved || !saved.length) return;
 
@@ -1212,6 +1226,7 @@
         const data = {
             exam,
             className,
+            roomNo: roomNoValue(),
             subjects
         };
 

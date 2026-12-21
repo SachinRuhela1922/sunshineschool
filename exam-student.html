@@ -1832,6 +1832,11 @@ tr.subject-group-start td { border-top: 2px solid #f0e2d2; }
     <div class="edit-modal-box">
         <h3><i class="fas fa-pen"></i> Edit Admit Card</h3>
         <p class="edit-sub">Changes apply to all students of this class's admit card.</p>
+        <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.9rem;">
+            <label for="editRoomNo" style="font-weight:700;white-space:nowrap;"><i class="fas fa-door-open"></i> Room No</label>
+            <input type="text" id="editRoomNo" maxlength="20" placeholder="e.g. 12 (optional)"
+                   style="flex:1;padding:0.5rem 0.7rem;border:1.5px solid #e8d9c5;border-radius:8px;font-weight:600;">
+        </div>
         <div class="edit-row edit-head">
             <span>Subject / Holiday</span><span>Holiday</span><span>Date</span><span>Day</span><span>Start</span><span>End</span><span></span>
         </div>
@@ -3194,6 +3199,7 @@ function generateAdmitCardPreviewHTML(rows) {
         ["address", "Address"],
         ["className", "Class"],
         ["section", "Section"],
+        ["roomNo", "Room No"],
         ["dob", "Date of Birth"]
     ];
 
@@ -3342,6 +3348,14 @@ function admitDayFromDate(dateStr) {
     return ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()];
 }
 
+function getRoomNoFromRows(rows) {
+    for (const row of (rows || [])) {
+        const k = Object.keys(row).find(key => key.toLowerCase().replace(/\s+/g, "") === "roomno");
+        if (k && row[k]) return String(row[k]).trim();
+    }
+    return "";
+}
+
 function getScheduleFromRows(rows) {
     const out = [];
     const seen = new Set();
@@ -3430,6 +3444,7 @@ function openAdmitEdit() {
         return;
     }
     document.getElementById("editRows").innerHTML = "";
+    document.getElementById("editRoomNo").value = getRoomNoFromRows(currentAdmitCardData);
     getScheduleFromRows(currentAdmitCardData).forEach(item => addEditRow(item));
     document.getElementById("editAdmitModal").classList.add("active");
 }
@@ -3489,7 +3504,7 @@ async function saveAdmitEdit() {
         const response = await fetch(`${API}/api/admitcard`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ exam, className, subjects: payloadSubjects })
+            body: JSON.stringify({ exam, className, roomNo: document.getElementById("editRoomNo").value.trim(), subjects: payloadSubjects })
         });
         const result = await response.json().catch(() => ({}));
 
@@ -3760,6 +3775,7 @@ async function generateAdmitCardsPDF(rows, fileSuffix) {
         ["phone", "Phone"],
         ["className", "Class"],
         ["section", "Section"],
+        ["roomNo", "Room No"],
         ["dob", "Date of Birth"]
     ];
 
