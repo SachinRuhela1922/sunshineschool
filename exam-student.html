@@ -1178,8 +1178,26 @@ td input[readonly] {
 .admit-card-actions {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 0.8rem;
+    flex-wrap: wrap;
     margin-top: 0.6rem;
 }
+.room-assign {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+.room-input {
+    width: 90px;
+    padding: 0.4rem 0.6rem;
+    border: 1.5px solid #e8d9c5;
+    border-radius: 8px;
+    font-weight: 700;
+}
+.room-input.saved { border-color: #1e9e57; background: #eafaf1; }
 
 /* ===== FOOTER ===== */
 .footer-note {
@@ -1833,8 +1851,8 @@ tr.subject-group-start td { border-top: 2px solid #f0e2d2; }
         <h3><i class="fas fa-pen"></i> Edit Admit Card</h3>
         <p class="edit-sub">Changes apply to all students of this class's admit card.</p>
         <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.9rem;">
-            <label for="editRoomNo" style="font-weight:700;white-space:nowrap;"><i class="fas fa-door-open"></i> Room No</label>
-            <input type="text" id="editRoomNo" maxlength="20" placeholder="e.g. 12 (optional)"
+            <label for="editRoomNo" style="font-weight:700;white-space:nowrap;"><i class="fas fa-door-open"></i> Common Room</label>
+            <input type="text" id="editRoomNo" maxlength="20" placeholder="Same room for all students (optional)"
                    style="flex:1;padding:0.5rem 0.7rem;border:1.5px solid #e8d9c5;border-radius:8px;font-weight:600;">
         </div>
         <div class="edit-row edit-head">
@@ -3234,6 +3252,15 @@ function generateAdmitCardPreviewHTML(rows) {
 
         html += `<div class="info-grid">`;
         infoFieldMap.forEach(([key, label]) => {
+            if (key === "roomNo") {
+                const rk = Object.keys(firstRow).find(k => k.toLowerCase().replace(/\s+/g, "") === "roomno");
+                html += `
+                    <div class="info-item">
+                        <strong>Room No:</strong> <span class="room-info">${escapeHtml(rk ? String(firstRow[rk] || "") : "") || "-"}</span>
+                    </div>
+                `;
+                return;
+            }
             const matchedKey = Object.keys(firstRow).find(
                 k => k.toLowerCase().replace(/\s+/g, "") === key.toLowerCase()
             );
@@ -3305,6 +3332,13 @@ function generateAdmitCardPreviewHTML(rows) {
 
         html += `
             <div class="admit-card-actions">
+                <label class="room-assign" onclick="event.stopPropagation()">
+                    <i class="fas fa-door-open"></i> Room No
+                    <input type="text" class="room-input" maxlength="20" placeholder="e.g. 12"
+                           value="${escapeHtml(getAdmitRoom(firstRow))}"
+                           onclick="event.stopPropagation()"
+                           onchange="saveStudentRoom(${index}, this)">
+                </label>
                 <button type="button" class="single-download-btn" onclick="downloadSingleStudent(${index}, event)">
                     <i class="fas fa-file-pdf"></i> Download this student
                 </button>
@@ -3354,6 +3388,50 @@ function getRoomNoFromRows(rows) {
         if (k && row[k]) return String(row[k]).trim();
     }
     return "";
+}
+
+function getAdmitRoom(row) {
+    const k = Object.keys(row || {}).find(key => key.toLowerCase().replace(/\s+/g, "") === "roomno");
+    return k ? String(row[k] || "").trim() : "";
+}
+
+// Ek student ka room save karo; PDF / preview me turant reflect hota hai
+async function saveStudentRoom(idx, input) {
+    const rows = currentStudentGroups[idx];
+    if (!rows || !rows.length) return;
+    const first = rows[0];
+    const idKey = Object.keys(first).find(k => k.toLowerCase().replace(/\s+/g, "") === "studentid");
+    const studentId = idKey ? String(first[idKey] || "").trim() : "";
+    if (!studentId) {
+        alert("Student ID not found for this student.");
+        return;
+    }
+
+    const roomNo = input.value.trim();
+    input.disabled = true;
+    try {
+        const response = await fetch(`${API}/api/admitcard/room`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ exam, className, studentId, roomNo })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+            alert(result.message || "Failed to save room.");
+            return;
+        }
+        rows.forEach(r => { r["Room No"] = roomNo; });
+        const wrap = input.closest(".admit-card-wrap");
+        const info = wrap && wrap.querySelector(".room-info");
+        if (info) info.textContent = roomNo || "-";
+        input.classList.add("saved");
+        setTimeout(() => input.classList.remove("saved"), 1200);
+    } catch (error) {
+        console.error("Save room error:", error);
+        alert("Unable to save room.");
+    } finally {
+        input.disabled = false;
+    }
 }
 
 function getScheduleFromRows(rows) {
