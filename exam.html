@@ -584,6 +584,9 @@ body {
             </div>
         </div>
         <div class="actions">
+            <a href="exam-teacher-plan.html" class="btn-action" style="background:linear-gradient(135deg,#f58a2e,#f9b042);color:#fff;text-decoration:none;border-radius:40px;padding:0.55rem 1.2rem;font-weight:700;font-size:0.85rem;display:inline-flex;align-items:center;gap:0.45rem;">
+                <i class="fas fa-chalkboard-teacher"></i> Teacher Plan
+            </a>
             <button class="btn-action btn-secondary" onclick="history.back()">
                 <i class="fas fa-arrow-left"></i> Back
             </button>
@@ -695,8 +698,8 @@ body {
                     <p><i class="fas fa-info-circle"></i> Choose a class to enter marks</p>
                 </div>
             </div>
-            <div class="exam-badge">
-                <i class="fas fa-edit"></i> Marks Entry
+            <div class="exam-badge" style="cursor:pointer;" onclick="openTeacherPlan()">
+                <i class="fas fa-chalkboard-teacher"></i> Teacher Plan
             </div>
         </div>
 
@@ -805,6 +808,11 @@ async function loadClasses() {
 function openClass(className) {
     window.location.href = 
         `exam-student.html?exam=${encodeURIComponent(selectedExam)}&class=${encodeURIComponent(className)}`;
+}
+
+function openTeacherPlan() {
+    const q = selectedExam ? `?exam=${encodeURIComponent(selectedExam)}` : "";
+    window.location.href = `exam-teacher-plan.html${q}`;
 }
 
 function goBack() {

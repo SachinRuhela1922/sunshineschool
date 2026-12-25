@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunshine Junior High School · Exam Teacher Duty Plan</title>
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <script src="config.js"></script>
+    <script src="api-auth.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #fcf6ee;
+            color: #1f160c;
+            padding: 1.5rem;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1220px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            background: #fff;
+            padding: 1.2rem 1.8rem;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(245, 138, 46, 0.08);
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(245, 138, 46, 0.14);
+        }
+
+        .page-header h1 {
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #2d1f0c;
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+        }
+
+        .page-header h1 i {
+            color: #f58a2e;
+        }
+
+        .header-sub {
+            font-size: 0.85rem;
+            color: #7f6a4b;
+            margin-top: 0.2rem;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-pill {
+            border: none;
+            padding: 0.55rem 1.25rem;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.84rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-back {
+            background: #fcf3e8;
+            color: #b5651d;
+        }
+
+        .btn-back:hover {
+            background: #f58a2e;
+            color: #fff;
+        }
+
+        .btn-pdf {
+            background: linear-gradient(135deg, #d9482b, #ef6a4c);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(217, 72, 43, 0.25);
+        }
+
+        .btn-pdf:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn-pdf:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .main-box {
+            background: #fff;
+            border-radius: 28px;
+            padding: 1.8rem;
+            box-shadow: 0 12px 30px rgba(245, 138, 46, 0.08);
+            border: 1px solid rgba(245, 138, 46, 0.14);
+            margin-bottom: 1.5rem;
+        }
+
+        .top-controls {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding-bottom: 1.2rem;
+            border-bottom: 2px solid #fcf3e8;
+            margin-bottom: 1.2rem;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            min-width: 220px;
+        }
+
+        .control-group label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #8a7558;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-group select {
+            padding: 0.65rem 1rem;
+            border: 1.5px solid #f0e2d2;
+            border-radius: 12px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #2d1f0c;
+            background: #fcfaf7;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .control-group select:focus {
+            border-color: #f58a2e;
+            background: #fff;
+        }
+
+        .count-pill {
+            background: #fcf3e8;
+            color: #b5651d;
+            padding: 0.35rem 1rem;
+            border-radius: 30px;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .duty-head {
+            display: grid;
+            grid-template-columns: 1.4fr 1.1fr 0.9fr 0.75fr 1fr 0.8fr 0.85fr 0.85fr 40px;
+            gap: 0.55rem;
+            padding: 0 0.75rem 0.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #8a7558;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .duty-row {
+            display: grid;
+            grid-template-columns: 1.4fr 1.1fr 0.9fr 0.75fr 1fr 0.8fr 0.85fr 0.85fr 40px;
+            gap: 0.55rem;
+            align-items: center;
+            background: #fcfaf7;
+            padding: 0.65rem 0.75rem;
+            border-radius: 14px;
+            border: 1px solid #f0e2d2;
+            margin-bottom: 0.7rem;
+            transition: border-color 0.2s;
+        }
+
+        .duty-row:hover {
+            border-color: #f9b042;
+        }
+
+        .duty-row input,
+        .duty-row select {
+            width: 100%;
+            min-width: 0;
+            padding: 0.55rem 0.65rem;
+            border: 1.5px solid #f0e2d2;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #1f160c;
+            background: #fff;
+            outline: none;
+        }
+
+        .duty-row input:focus,
+        .duty-row select:focus {
+            border-color: #f58a2e;
+            box-shadow: 0 0 0 3px rgba(245, 138, 46, 0.08);
+        }
+
+        .duty-row input.invalid,
+        .duty-row select.invalid {
+            border-color: #b53b2e;
+            box-shadow: 0 0 0 3px rgba(181, 59, 46, 0.08);
+        }
+
+        .duty-row .day-input {
+            background: #f7efe3;
+            color: #5a4228;
+            cursor: default;
+        }
+
+        .btn-remove {
+            background: #fce4e0;
+            color: #b53b2e;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-remove:hover {
+            background: #f5b7b1;
+        }
+
+        .form-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            margin-top: 1.2rem;
+        }
+
+        .btn-add {
+            background: #f0e2d2;
+            color: #4d3e2b;
+            border: none;
+            padding: 0.65rem 1.35rem;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.86rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .btn-add:hover {
+            background: #e6d5c0;
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #f58a2e, #f9b042);
+            color: #fff;
+            border: none;
+            padding: 0.75rem 2.2rem;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 12px rgba(245, 138, 46, 0.25);
+        }
+
+        .btn-save:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        /* Preview */
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            margin-bottom: 1rem;
+        }
+
+        .preview-header h2 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #2d1f0c;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .preview-header h2 i {
+            color: #f58a2e;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 220px;
+            max-width: 340px;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 0.85rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #b09a7e;
+            font-size: 0.85rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.55rem 0.9rem 0.55rem 2.2rem;
+            border: 1.5px solid #f0e2d2;
+            border-radius: 60px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #2d1f0c;
+            background: #fcfaf7;
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: #f58a2e;
+            background: #fff;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 16px;
+            border: 1px solid #f0e2d2;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+
+        thead {
+            background: #fcf3e8;
+        }
+
+        th {
+            padding: 0.7rem 0.9rem;
+            text-align: left;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #7f6a4b;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            border-bottom: 1px solid #f0e2d2;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 0.7rem 0.9rem;
+            border-bottom: 1px solid #f0e2d2;
+            color: #2d1f0c;
+            font-weight: 600;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:hover td {
+            background: #fcfaf7;
+        }
+
+        .room-pill {
+            display: inline-block;
+            background: #fcf3e8;
+            color: #b5651d;
+            padding: 0.2rem 0.7rem;
+            border-radius: 30px;
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2.2rem 1rem;
+            color: #b09a7e;
+        }
+
+        .empty-state i {
+            font-size: 2.2rem;
+            color: #e6d5c0;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 980px) {
+            .duty-head {
+                display: none;
+            }
+            .duty-row {
+                grid-template-columns: 1fr 1fr;
+            }
+            .duty-row .teacher-select {
+                grid-column: 1 / -1;
+            }
+            .btn-remove {
+                width: 100%;
+                grid-column: 1 / -1;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1><i class="fas fa-chalkboard-teacher"></i> Exam Teacher Duty Plan</h1>
+            <div class="header-sub">Assign exam duties — teacher, subject, class, room no, date, day &amp; timing</div>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="btn-pill btn-pdf" id="downloadPdfBtn" disabled>
+                <i class="fas fa-file-pdf"></i> Download PDF
+            </button>
+            <a href="exam.html" class="btn-pill btn-back">
+                <i class="fas fa-arrow-left"></i> Back to Exams
+            </a>
+        </div>
+    </div>
+
+    <div class="main-box">
+        <div class="top-controls">
+            <div class="control-group">
+                <label for="examSelect"><i class="fas fa-file-pen"></i> Select Examination</label>
+                <select id="examSelect">
+                    <option value="Unit 1">Unit 1</option>
+                    <option value="Unit 2">Unit 2</option>
+                    <option value="Half Yearly">Half Yearly</option>
+                    <option value="Unit 3">Unit 3</option>
+                    <option value="Unit 4">Unit 4</option>
+                    <option value="Annual">Annual</option>
+                </select>
+            </div>
+            <span class="count-pill" id="dutyCountPill">0 Duties</span>
+        </div>
+
+        <div class="duty-head">
+            <span>Teacher</span>
+            <span>Subject</span>
+            <span>Class (Opt.)</span>
+            <span>Room No</span>
+            <span>Date</span>
+            <span>Day</span>
+            <span>Start Time</span>
+            <span>End Time</span>
+            <span></span>
+        </div>
+
+        <div id="dutyRowsContainer"></div>
+
+        <div class="form-actions">
+            <button type="button" class="btn-add" id="addDutyBtn">
+                <i class="fas fa-plus"></i> Add Teacher Duty
+            </button>
+            <button type="button" class="btn-save" id="savePlanBtn">
+                <i class="fas fa-save"></i> Save Teacher Plan
+            </button>
+        </div>
+    </div>
+
+    <div class="main-box">
+        <div class="preview-header">
+            <h2><i class="fas fa-table"></i> Duty Schedule Preview — <span id="previewExamLabel">Unit 1</span></h2>
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="previewSearchInput" placeholder="Search teacher, subject, room no..." autocomplete="off">
+            </div>
+        </div>
+        <div id="previewContainer"></div>
+    </div>
+</div>
+
+<script>
+    const API_URL = API_BASE_URL;
+    const params = new URLSearchParams(window.location.search);
+    const initialExam = params.get("exam") || "Unit 1";
+
+    const examSelect = document.getElementById("examSelect");
+    const dutyRowsContainer = document.getElementById("dutyRowsContainer");
+    const dutyCountPill = document.getElementById("dutyCountPill");
+    const previewExamLabel = document.getElementById("previewExamLabel");
+    const previewSearchInput = document.getElementById("previewSearchInput");
+    const previewContainer = document.getElementById("previewContainer");
+    const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+    const savePlanBtn = document.getElementById("savePlanBtn");
+
+    if ([...examSelect.options].some(o => o.value === initialExam)) {
+        examSelect.value = initialExam;
+    }
+
+    let teachersList = [];
+    let classesList = [];
+
+    function esc(v) {
+        return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+    }
+
+    function dayFromISO(iso) {
+        if (!iso) return "";
+        const d = new Date(iso + "T00:00:00");
+        if (isNaN(d.getTime())) return "";
+        return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()];
+    }
+
+    function formatDateDDMMYYYY(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || "");
+    }
+
+    function formatTime12h(time) {
+        if (!time || !/^\d{2}:\d{2}$/.test(time)) return "";
+        let [h, m] = time.split(":").map(Number);
+        const mer = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${mer}`;
+    }
+
+    function buildTeacherOptions(selectedMongoId, selectedName) {
+        let html = `<option value="">Select Teacher...</option>`;
+        let matched = false;
+
+        teachersList.forEach(t => {
+            const isMatch = (selectedMongoId && String(t._id) === String(selectedMongoId)) ||
+                (!selectedMongoId && selectedName && (t.name || "").trim().toLowerCase() === selectedName.trim().toLowerCase());
+            if (isMatch) matched = true;
+            const label = t.teacherId ? `${t.name} (${t.teacherId})` : t.name;
+            html += `<option value="${esc(t._id)}" data-name="${esc(t.name)}" data-tid="${esc(t.teacherId || "")}" ${isMatch ? "selected" : ""}>${esc(label)}</option>`;
+        });
+
+        if (!matched && selectedName) {
+            html += `<option value="" data-name="${esc(selectedName)}" data-tid="" selected>${esc(selectedName)}</option>`;
+        }
+        return html;
+    }
+
+    function buildClassOptions(selectedClass) {
+        let html = `<option value="">All / Any</option>`;
+        classesList.forEach(c => {
+            const sel = selectedClass && c === selectedClass ? "selected" : "";
+            html += `<option value="${esc(c)}" ${sel}>${esc(c)}</option>`;
+        });
+        if (selectedClass && !classesList.includes(selectedClass)) {
+            html += `<option value="${esc(selectedClass)}" selected>${esc(selectedClass)}</option>`;
+        }
+        return html;
+    }
+
+    function addDutyRow(data) {
+        const d = data || {};
+        const row = document.createElement("div");
+        row.className = "duty-row";
+
+        const initialDate = d.date || "";
+        const initialDay = d.day || dayFromISO(initialDate);
+
+        row.innerHTML = `
+            <select class="teacher-select">${buildTeacherOptions(d.teacherMongoId, d.teacherName)}</select>
+            <input type="text" class="subject-input" placeholder="Subject (e.g. Maths)" value="${esc(d.subject || "")}" autocomplete="off">
+            <select class="class-select">${buildClassOptions(d.className || "")}</select>
+            <input type="text" class="room-input" placeholder="Room (e.g. 101)" value="${esc(d.roomNo || "")}" autocomplete="off">
+            <input type="date" class="date-input" value="${esc(initialDate)}">
+            <input type="text" class="day-input" placeholder="Day" value="${esc(initialDay)}" readonly>
+            <input type="time" class="start-input" value="${esc(d.startTime || "")}">
+            <input type="time" class="end-input" value="${esc(d.endTime || "")}">
+            <button type="button" class="btn-remove" title="Remove">&times;</button>
+        `;
+
+        const dateInput = row.querySelector(".date-input");
+        const dayInput = row.querySelector(".day-input");
+        dateInput.addEventListener("change", () => {
+            dayInput.value = dayFromISO(dateInput.value);
+            renderPreview();
+        });
+
+        row.querySelector(".btn-remove").addEventListener("click", () => {
+            row.remove();
+            updateCountAndPreview();
+        });
+
+        dutyRowsContainer.appendChild(row);
+        updateCountAndPreview();
+    }
+
+    function collectRows() {
+        return Array.from(document.querySelectorAll(".duty-row")).map(row => {
+            const teacherSel = row.querySelector(".teacher-select");
+            const opt = teacherSel.options[teacherSel.selectedIndex];
+            const teacherMongoId = teacherSel.value || "";
+            const teacherName = (opt && opt.dataset.name) ? opt.dataset.name : "";
+            const teacherId = (opt && opt.dataset.tid) ? opt.dataset.tid : "";
+
+            return {
+                row,
+                teacherMongoId,
+                teacherId,
+                teacherName,
+                subject: row.querySelector(".subject-input").value.trim(),
+                className: row.querySelector(".class-select").value.trim(),
+                roomNo: row.querySelector(".room-input").value.trim(),
+                date: row.querySelector(".date-input").value,
+                day: row.querySelector(".day-input").value.trim(),
+                startTime: row.querySelector(".start-input").value,
+                endTime: row.querySelector(".end-input").value
+            };
+        });
+    }
+
+    function updateCountAndPreview() {
+        const total = document.querySelectorAll(".duty-row").length;
+        dutyCountPill.textContent = `${total} ${total === 1 ? "Duty" : "Duties"}`;
+        renderPreview();
+    }
+
+    function renderPreview() {
+        previewExamLabel.textContent = examSelect.value;
+        const rows = collectRows().filter(r =>
+            r.teacherName || r.subject || r.roomNo || r.date || r.startTime || r.endTime
+        );
+        downloadPdfBtn.disabled = rows.length === 0;
+
+        const q = (previewSearchInput.value || "").trim().toLowerCase();
+        const filtered = q
+            ? rows.filter(r =>
+                [r.teacherName, r.teacherId, r.subject, r.className, r.roomNo, formatDateDDMMYYYY(r.date), r.day]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(q)
+            )
+            : rows;
+
+        if (rows.length === 0) {
+            previewContainer.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-clipboard-list"></i>
+                    <p>Add teacher duty rows above to see the schedule preview.</p>
+                </div>
+            `;
+            return;
+        }
+
+        if (filtered.length === 0) {
+            previewContainer.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-search"></i>
+                    <p>No duty entries match "${esc(previewSearchInput.value)}".</p>
+                </div>
+            `;
+            return;
+        }
+
+        previewContainer.innerHTML = `
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Teacher Name</th>
+                            <th>Subject</th>
+                            <th>Class</th>
+                            <th>Room No</th>
+                            <th>Date</th>
+                            <th>Day</th>
+                            <th>Timing</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filtered.map((r, i) => {
+                            const timing = (r.startTime && r.endTime)
+                                ? `${formatTime12h(r.startTime)} - ${formatTime12h(r.endTime)}`
+                                : "-";
+                            return `
+                                <tr>
+                                    <td>${i + 1}</td>
+                                    <td>${esc(r.teacherName || "-")}${r.teacherId ? ` <small style="color:#8a7558;">(${esc(r.teacherId)})</small>` : ""}</td>
+                                    <td>${esc(r.subject || "-")}</td>
+                                    <td>${esc(r.className || "-")}</td>
+                                    <td><span class="room-pill">${esc(r.roomNo || "-")}</span></td>
+                                    <td>${esc(formatDateDDMMYYYY(r.date) || "-")}</td>
+                                    <td>${esc(r.day || "-")}</td>
+                                    <td>${esc(timing)}</td>
+                                </tr>
+                            `;
+                        }).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function loadReferenceData() {
+        try {
+            const [tRes, cRes] = await Promise.all([
+                fetch(`${API_URL}/api/teachers`).then(r => r.json()).catch(() => ({})),
+                fetch(`${API_URL}/api/classes`).then(r => r.json()).catch(() => ({}))
+            ]);
+
+            teachersList = (tRes.teachers || []).slice().sort((a, b) =>
+                (a.name || "").localeCompare(b.name || "")
+            );
+            classesList = (cRes.classes || []).map(c => c.name).filter(Boolean);
+        } catch (err) {
+            console.warn("Reference data load failed:", err);
+        }
+    }
+
+    async function loadPlanForExam(examName) {
+        dutyRowsContainer.innerHTML = "";
+        try {
+            const res = await fetch(`${API_URL}/api/exam-teacher-plan?exam=${encodeURIComponent(examName)}`, {
+                cache: "no-store"
+            });
+            const result = await res.json().catch(() => ({}));
+            const duties = result?.data?.duties || [];
+            if (duties.length) {
+                duties.forEach(d => addDutyRow(d));
+            } else {
+                addDutyRow();
+            }
+        } catch (err) {
+            console.warn("Load plan failed:", err);
+            addDutyRow();
+        }
+    }
+
+    async function savePlan() {
+        const allRows = collectRows();
+        const nonEmpty = allRows.filter(r =>
+            r.teacherName || r.subject || r.className || r.roomNo || r.date || r.startTime || r.endTime
+        );
+
+        document.querySelectorAll(".duty-row .invalid").forEach(el => el.classList.remove("invalid"));
+
+        if (nonEmpty.length === 0) {
+            alert("Please add at least one teacher duty row.");
+            return;
+        }
+
+        for (let i = 0; i < nonEmpty.length; i++) {
+            const r = nonEmpty[i];
+            if (!r.teacherName) {
+                r.row.querySelector(".teacher-select").classList.add("invalid");
+                alert(`Please select a teacher (Row ${i + 1}).`);
+                return;
+            }
+            if (!r.subject) {
+                r.row.querySelector(".subject-input").classList.add("invalid");
+                alert(`Please enter subject for ${r.teacherName} (Row ${i + 1}).`);
+                return;
+            }
+            if (!r.roomNo) {
+                r.row.querySelector(".room-input").classList.add("invalid");
+                alert(`Please enter room no for ${r.teacherName} (Row ${i + 1}).`);
+                return;
+            }
+            if (!r.date || !r.day) {
+                r.row.querySelector(".date-input").classList.add("invalid");
+                alert(`Please select date for ${r.teacherName} (Row ${i + 1}).`);
+                return;
+            }
+            if ((r.startTime && !r.endTime) || (!r.startTime && r.endTime)) {
+                if (!r.startTime) r.row.querySelector(".start-input").classList.add("invalid");
+                if (!r.endTime) r.row.querySelector(".end-input").classList.add("invalid");
+                alert(`Fill both start and end time, or leave both empty (Row ${i + 1}).`);
+                return;
+            }
+            if (r.startTime && r.endTime && r.endTime <= r.startTime) {
+                r.row.querySelector(".start-input").classList.add("invalid");
+                r.row.querySelector(".end-input").classList.add("invalid");
+                alert(`End time must be after start time (Row ${i + 1}).`);
+                return;
+            }
+        }
+
+        const payload = {
+            exam: examSelect.value,
+            duties: nonEmpty.map(({ row, ...rest }) => rest)
+        };
+
+        savePlanBtn.disabled = true;
+        savePlanBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+        try {
+            const res = await fetch(`${API_URL}/api/exam-teacher-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok || !result.success) {
+                alert(result.message || "Failed to save teacher plan.");
+                return;
+            }
+            alert("✅ Teacher duty plan saved successfully!");
+        } catch (err) {
+            console.error(err);
+            alert("❌ Server connection error. Please try again.");
+        } finally {
+            savePlanBtn.disabled = false;
+            savePlanBtn.innerHTML = '<i class="fas fa-save"></i> Save Teacher Plan';
+        }
+    }
+
+    function downloadPlanPDF() {
+        const rows = collectRows().filter(r => r.teacherName || r.subject || r.roomNo || r.date);
+        if (!rows.length || !window.jspdf) return;
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+        doc.setFontSize(16);
+        doc.setTextColor(45, 31, 12);
+        doc.text("Sunshine Junior High School", 14, 16);
+
+        doc.setFontSize(12);
+        doc.setTextColor(181, 101, 29);
+        doc.text(`Exam Teacher Duty Plan — ${examSelect.value}`, 14, 23);
+
+        const body = rows.map((r, i) => [
+            String(i + 1),
+            r.teacherId ? `${r.teacherName} (${r.teacherId})` : r.teacherName,
+            r.subject,
+            r.className || "-",
+            r.roomNo,
+            formatDateDDMMYYYY(r.date),
+            r.day,
+            (r.startTime && r.endTime) ? `${formatTime12h(r.startTime)} - ${formatTime12h(r.endTime)}` : "-"
+        ]);
+
+        doc.autoTable({
+            startY: 28,
+            head: [["#", "Teacher Name", "Subject", "Class", "Room No", "Date", "Day", "Timing"]],
+            body,
+            headStyles: { fillColor: [245, 138, 46], textColor: 255, fontStyle: "bold" },
+            styles: { fontSize: 9, cellPadding: 3 },
+            alternateRowStyles: { fillColor: [252, 246, 238] }
+        });
+
+        doc.save(`Teacher_Duty_Plan_${examSelect.value.replace(/\s+/g, "_")}.pdf`);
+    }
+
+    document.getElementById("addDutyBtn").addEventListener("click", () => addDutyRow());
+    savePlanBtn.addEventListener("click", savePlan);
+    downloadPdfBtn.addEventListener("click", downloadPlanPDF);
+    dutyRowsContainer.addEventListener("input", renderPreview);
+    dutyRowsContainer.addEventListener("change", renderPreview);
+    previewSearchInput.addEventListener("input", renderPreview);
+    examSelect.addEventListener("change", () => loadPlanForExam(examSelect.value));
+
+    (async function init() {
+        await loadReferenceData();
+        await loadPlanForExam(examSelect.value);
+    })();
+</script>
+
+</body>
+</html>
